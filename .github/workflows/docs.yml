@@ -1,0 +1,81 @@
+name: docs
+
+# A push or PR only builds documentation. Publishing requires an explicit
+# manual dispatch with publish_pages enabled in this private repository.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]*']
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+    inputs:
+      publish_pages:
+        description: Publish the documentation to GitHub Pages
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the documentation site
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # All history and tags: "Last updated" is the file's last commit
+          # time, and the archived copies are made from the release tags.
+          fetch-depth: 0
+          # A tag push builds the site from main, not from the tagged commit.
+          ref: ${{ github.ref_type == 'tag' && 'main' || '' }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+
+      - name: Install
+        run: npm ci
+        working-directory: docs
+
+      - name: Build the site and the archived copies
+        run: npm run build:all
+        working-directory: docs
+
+      - name: Upload the site
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/.vitepress/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_pages
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check Pages configuration
+        uses: actions/configure-pages@v5
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,166 @@
+Control observations only. All times here are UTC. No network names or personal audio were collected for this report.
+
+[BLE before USB upgrade | log last written 2026-12-21 15:17:52 UTC]
+Clip: connected True MTU 513 SMP True
+AT+VERSION {'ok': True, 'firmware': '1.0.0'}
+AT+BATT {'ok': True}
+AT+GSTAT {'battery': 100, 'charging': False, 'state': 'IDLE', 'recording': False}
+AT+PAIR? {'ok': True}
+
+[MCUboot recovery before install | log last written 2026-12-21 14:47:19 UTC]
+{'image': 0, 'slot': 0, 'version': '1.0.0', 'bootable': True, 'pending': False, 'confirmed': True, 'active': True, 'permanent': False}
+image digest 2b1e2acd04bde388e7ef403c0748b4d3523e7a4d9feb06d1cadb339b4f39ea6a
+
+[USB image 0 installation | log last written 2026-12-21 15:59:30 UTC]
+Verified 1.0.0 bytes=923804 SHA-256=dfdbfc6153833f019a80e5330ab976a1974091e3f02a2697e424717cb80013a8
+Verified 1.1.0 bytes=820828 SHA-256=33d3a88c47cead41e43ed553fb57dea16ad383b240b14c3c7c7e796be82da8c8
+MCUboot application 1.0.0 hash matches 2b1e2acd04bde388e7ef403c0748b4d3523e7a4d9feb06d1cadb339b4f39ea6a
+Application upload 0%
+Application upload 50%
+Application upload 100%
+MCUboot application 1.1.0 hash matches c052fd241ea30db185d2a1ae326426882ed774497f28263b71c20e0ea9ff3960
+Image verified after 69.0 s
+Reset acknowledged. Reconnect and verify AT+VERSION.
+
+[BLE after reboot | log last written 2026-12-21 15:59:36 UTC]
+connected MTU 513 Clip characteristics [2, 3]
+AT+VERSION 1.1.0
+AT+VERSION ms=60 {}
+AT+GSTAT ms=59 {'state': 'IDLE', 'recording': False, 'battery': 100, 'charging': True}
+AT+PAIR? ms=60 {'paired': True}
+AT+UP? ms=60 {'provisioned': False, 'wifi': False, 'verified': False, 'authorized': False, 'active': False, 'phase': 'idle', 'reason': '', 'auto': False, 'queued': 0, 'count': 0, 'protection': 'software', 'live': False}
+Active application slot 0 verified c052fd241ea30db185d2a1ae326426882ed774497f28263b71c20e0ea9ff3960 pending=false
+PASS signed version, BLE control, service discovery and active digest
+
+[Public host UDP/443 inbound DTLS-filtered lengths, one connection attempt | log last written 2026-12-21 16:32:47 UTC]
+time=1797870767.203219 bytes=79
+time=1797870767.232767 bytes=99
+time=1797870767.282805 bytes=134
+time=1797870767.312687 bytes=93
+time=1797870767.342756 bytes=39
+
+[Device and public HTTPS grant checked independently | log last written 2026-12-21 16:35:08 UTC]
+connected MTU 513 Clip characteristics [2, 3]
+AT+VERSION 1.1.0
+AT+VERSION ms=62 {}
+AT+GSTAT ms=59 {'state': 'IDLE', 'recording': False, 'battery': 100, 'charging': False}
+AT+PAIR? ms=59 {'paired': True}
+AT+UP? ms=61 {'provisioned': True, 'wifi': False, 'joined': True, 'verified': True, 'authorized': True, 'active': False, 'phase': 'complete', 'reason': '', 'auto': False, 'queued': 0, 'count': 0, 'persisted': False, 'protection': 'software', 'live': False}
+AT+UP=M ms=60 {'join_ms': 13532, 'handshake_ms': 117, 'first_ms': 0, 'last_ms': 0, 'stable_ms': 0, 'elapsed_ms': 0, 'read_ms': 0, 'hash_ms': 0, 'send_ms': 0, 'new_bytes': 0, 'rtt_us': 0, 'sent': 0, 'retransmits': 0, 'crypto_peak': 4344, 'stack_free': 3508, 'payload': 1120, 'window': 16}
+AT+NET? ms=59 {'profile_count': 1}
+Active application slot 0 verified c052fd241ea30db185d2a1ae326426882ed774497f28263b71c20e0ea9ff3960 pending=false
+PASS signed version, BLE control, service discovery and active digest
+Keycloak S256 code, callback, issuer, state, scope: PASS
+PASS HTTPS grant matches Clip, active with no pending grant
+issued 2026-12-21T16:30:32+00:00
+last_verified 2026-12-21T16:33:27+00:00
+expires 2026-12-28T16:30:32+00:00
+Durable recording receipts in this scope: none
+
+[Subsequent read-only check | log last written 2026-12-21 17:45:39 UTC]
+connected MTU 513 Clip characteristics [2, 3]
+AT+VERSION 1.1.0
+AT+VERSION ms=63 {}
+AT+GSTAT ms=57 {'state': 'IDLE', 'recording': False, 'battery': 100, 'charging': False}
+AT+PAIR? ms=59 {'paired': True}
+AT+UP? ms=62 {'provisioned': True, 'wifi': False, 'joined': True, 'verified': True, 'authorized': True, 'active': False, 'phase': 'complete', 'reason': '', 'auto': False, 'queued': 0, 'count': 0, 'persisted': False, 'protection': 'software', 'live': False}
+AT+UP=M ms=60 {'join_ms': 13532, 'handshake_ms': 117, 'first_ms': 0, 'last_ms': 0, 'stable_ms': 0, 'elapsed_ms': 0, 'read_ms': 0, 'hash_ms': 0, 'send_ms': 0, 'new_bytes': 0, 'rtt_us': 0, 'sent': 0, 'retransmits': 0, 'crypto_peak': 4344, 'stack_free': 3508, 'payload': 1120, 'window': 16}
+AT+NET? ms=57 {'profile_count': 1}
+Active application slot 0 verified c052fd241ea30db185d2a1ae326426882ed774497f28263b71c20e0ea9ff3960 pending=false
+PASS signed version, BLE control, service discovery and active digest
+Keycloak S256 code, callback, issuer, state, scope: PASS
+PASS HTTPS grant matches Clip, active with no pending grant
+issued 2026-12-21T16:30:32+00:00
+last_verified 2026-12-21T16:33:27+00:00
+expires 2026-12-28T16:30:32+00:00
+Durable recording receipts in this scope: none
+
+[Read-only check after receiver update | log last written 2026-12-21 18:26:27 UTC]
+connected MTU 513 Clip characteristics [2, 3]
+AT+VERSION 1.1.0
+AT+VERSION ms=60 {}
+AT+GSTAT ms=60 {'state': 'IDLE', 'recording': False, 'battery': 100, 'charging': False}
+AT+PAIR? ms=59 {'paired': True}
+AT+UP? ms=61 {'provisioned': True, 'wifi': False, 'joined': True, 'verified': True, 'authorized': True, 'active': False, 'phase': 'complete', 'reason': '', 'auto': False, 'queued': 0, 'count': 0, 'persisted': False, 'protection': 'software', 'live': False}
+AT+UP=M ms=60 {'join_ms': 13532, 'handshake_ms': 117, 'first_ms': 0, 'last_ms': 0, 'stable_ms': 0, 'elapsed_ms': 0, 'read_ms': 0, 'hash_ms': 0, 'send_ms': 0, 'new_bytes': 0, 'rtt_us': 0, 'sent': 0, 'retransmits': 0, 'crypto_peak': 4344, 'stack_free': 3508, 'payload': 1120, 'window': 16}
+AT+NET? ms=57 {'profile_count': 1}
+Active application slot 0 verified c052fd241ea30db185d2a1ae326426882ed774497f28263b71c20e0ea9ff3960 pending=false
+PASS signed version, BLE control, service discovery and active digest
+Keycloak S256 code, callback, issuer, state, scope: PASS
+PASS HTTPS grant matches Clip, active with no pending grant
+issued 2026-12-21T16:30:32+00:00
+last_verified 2026-12-21T16:33:27+00:00
+expires 2026-12-28T16:30:32+00:00
+Durable recording receipts in this scope: none
+
+[Read-only check after test receiver restart | log last written 2026-12-21 18:48:09 UTC]
+connected MTU 513 Clip characteristics [2, 3]
+AT+VERSION 1.1.0
+AT+VERSION ms=59 {}
+AT+GSTAT ms=60 {'state': 'IDLE', 'recording': False, 'battery': 100, 'charging': False}
+AT+PAIR? ms=59 {'paired': True}
+AT+UP? ms=61 {'provisioned': True, 'wifi': False, 'joined': True, 'verified': True, 'authorized': True, 'active': False, 'phase': 'complete', 'reason': '', 'auto': False, 'queued': 0, 'count': 0, 'persisted': False, 'protection': 'software', 'live': False}
+AT+UP=M ms=60 {'join_ms': 13532, 'handshake_ms': 117, 'first_ms': 0, 'last_ms': 0, 'stable_ms': 0, 'elapsed_ms': 0, 'read_ms': 0, 'hash_ms': 0, 'send_ms': 0, 'new_bytes': 0, 'rtt_us': 0, 'sent': 0, 'retransmits': 0, 'crypto_peak': 4344, 'stack_free': 3508, 'payload': 1120, 'window': 16}
+AT+NET? ms=57 {'profile_count': 1}
+Active application slot 0 verified c052fd241ea30db185d2a1ae326426882ed774497f28263b71c20e0ea9ff3960 pending=false
+PASS signed version, BLE control, service discovery and active digest
+Keycloak S256 code, callback, issuer, state, scope: PASS
+PASS HTTPS grant matches Clip, active with no pending grant
+issued 2026-12-21T16:30:32+00:00
+last_verified 2026-12-21T16:33:27+00:00
+expires 2026-12-28T16:30:32+00:00
+Durable recording receipts in this scope: none
+
+[Read-only check after host sleep and wake | log last written 2026-12-22 01:31:03 UTC]
+connected MTU 513 Clip characteristics [2, 3]
+AT+VERSION 1.1.0
+AT+VERSION ms=59 {}
+AT+GSTAT ms=60 {'state': 'IDLE', 'recording': False, 'battery': 100, 'charging': False}
+AT+PAIR? ms=58 {'paired': True}
+AT+UP? ms=61 {'provisioned': True, 'wifi': False, 'joined': True, 'verified': True, 'authorized': True, 'active': False, 'phase': 'complete', 'reason': '', 'auto': False, 'queued': 0, 'count': 0, 'persisted': False, 'protection': 'software', 'live': False}
+AT+UP=M ms=60 {'join_ms': 13532, 'handshake_ms': 117, 'first_ms': 0, 'last_ms': 0, 'stable_ms': 0, 'elapsed_ms': 0, 'read_ms': 0, 'hash_ms': 0, 'send_ms': 0, 'new_bytes': 0, 'rtt_us': 0, 'sent': 0, 'retransmits': 0, 'crypto_peak': 4344, 'stack_free': 3508, 'payload': 1120, 'window': 16}
+AT+NET? ms=57 {'profile_count': 1}
+Active application slot 0 verified c052fd241ea30db185d2a1ae326426882ed774497f28263b71c20e0ea9ff3960 pending=false
+PASS signed version, BLE control, service discovery and active digest
+Keycloak S256 code, callback, issuer, state, scope: PASS
+PASS HTTPS grant matches Clip, active with no pending grant
+issued 2026-12-21T16:30:32+00:00
+last_verified 2026-12-21T16:33:27+00:00
+expires 2026-12-28T16:30:32+00:00
+Durable recording receipts in this scope: none
+
+[iOS Simulator startup probes, physical Clip | log last written 2026-12-22 03:15:40 UTC]
+Authenticated simulator
+Connected to Clip, MTU 513 SMP True
+Control notifications on
+BLE control VERSION
+Control notifications off
+BLE disconnected
+Authenticated simulator
+Connected to Clip, MTU 513 SMP True
+Control notifications on
+BLE control VERSION
+Control notifications off
+BLE disconnected
+Connected to Clip, MTU 513 SMP True
+Control notifications on
+BLE control VERSION
+BLE disconnected
+Authenticated simulator
+Connected to Clip, MTU 513 SMP True
+Control notifications on
+BLE control VERSION
+Control notifications off
+BLE disconnected
+Connected to Clip, MTU 513 SMP True
+Control notifications on
+BLE control VERSION
+
+[iOS simulator Runner, selected safe log lines]
+Clip Simulator OAuth outcome: OAuth and Keychain verified
+Clip Simulator: Clip · v1.1.0 · MTU 513 · Verified
+
+[Mac BLE bridge during setup and subsequent probes, command names only]
+CFG=9 GSTAT=6 NAME=2 NET=14 OWN=10 TIME=2 UP=85 VERSION=7 WSCAN=2
+Control notification subscriptions=7
+No advertised Clip file characteristic on verified 1.1.0. These logs are not an RF capture.

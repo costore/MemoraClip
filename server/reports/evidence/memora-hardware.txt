@@ -1,0 +1,54 @@
+BLE OTA 1.2.0 -> 1.3.0. Isolated Simulator with approved application binary.
+UTC 07:27:28 to 07:30:29 observed. The reset caused transient bridge errors.
+Readback on the reconnected recorder is authoritative for this update.
+
+[ble-memora130-ota.log | written 2026-12-22 07:33:37 UTC]
+Connected to Clip, MTU 513 SMP True
+BLE disconnected
+Connected to Clip, MTU 513 SMP True
+BLE control FWUP
+BLE control FWUP
+Starting approved SMP upgrade
+BLE disconnected
+BLE operation failed BleakError
+Connected to Clip, MTU 513 SMP True
+BLE disconnected
+
+[post-ota-130.log | written 2026-12-22 07:33:48 UTC]
+Verified BIN 1.3.0 824540 B. MCUboot hash 56f4efffbab8a459c238542610476db22b5fe35a845ce62452b7915be2bc299c
+AT+VERSION 1.3.0
+Active application slot 0 verified 56f4efffbab8a459c238542610476db22b5fe35a845ce62452b7915be2bc299c pending=false
+PASS signed version, BLE control, service discovery and active digest
+PASS stored binding matches active HTTPS grant. No new DTLS handshake inferred.
+PASS live v1 capability, disabled, no frames
+PASS paired, MSC off, auto off. Two profiles, 3 jobs, pending 1
+PASS unchanged network list and order, job states and grant, no unexpected changes
+
+[archive-timing.log | written 2026-12-22 08:44:18 UTC]
+2026-12-22T08:41:08+00:00 GSTAT recording True seconds 81
+UP control {'auto': True, 'wifi': False, 'active': False} live enabled False streaming False
+Status-only BLE disconnected
+2026-12-22T08:44:18+00:00 GSTAT recording True seconds 270
+UP control {'auto': True, 'wifi': False, 'active': False} live enabled False streaming False
+Status-only BLE disconnected
+
+[archive-trial-1.log | written 2026-12-22 08:46:11 UTC]
+2026-12-22T08:46:11+00:00 COMMITTED exactly one new archive, bytes 1001177 parts 2 persist_us 26756 live forbidden checks 430 observer retries 0
+
+[clip-archive-final.log | written 2026-12-22 08:50:46 UTC]
+AT+VERSION 1.3.0
+PASS station-only status, no network credentials, USB maintenance off
+PASS AT+UDP? Plain UDP unsupported
+PASS AT+DOWNLOAD Download unsupported
+PASS HTTPS grant matches Clip, active with no pending grant
+PASS real-time remains off on device and server. No live session for this recording.
+PASS archive-only. Original four queue entries, two networks, previous grant unchanged
+PASS both switches and live permission off
+
+[live-remote-compare.log | written 2026-12-22 08:31:22 UTC]
+PASS all server files match length and SHA-256, audio bytes 1046812
+archived 20 ms frames 12766 duration seconds 255.32 observed live SHA-256 matches 185 of 185
+
+[archive-remote-compare.log | written 2026-12-22 08:46:19 UTC]
+PASS all server files match length and SHA-256, audio bytes 1001177
+PASS framed Opus packets 15378 seconds 307.56

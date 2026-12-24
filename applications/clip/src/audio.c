@@ -1,0 +1,1425 @@
+/*
+ * Copyright (c) 2025 Seeed Technology Co., Ltd.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/audio/dmic.h>
+#include <zephyr/drivers/gpio.h>
+#include <zephyr/drivers/regulator.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/sys/byteorder.h>
+#include <string.h>
+#include <stdio.h>
+#include <math.h>
+#include <nrfx_pdm.h>
+#include <cmsis_core.h>
+
+#include <opus.h>
+#include <opus_types.h>
+
+#ifdef CONFIG_SPEEXDSP
+#include "audio_denoise.h"
+#endif
+
+#include "audio.h"
+#include "audio_pcm.h"
+#include "haptic.h"
+#include "clip.h"
+#include "config.h"
+#include "clip_event.h"
+#include "transfer.h"
+#include "storage.h"
+#include "ble.h"
+#include "display.h"
+
+LOG_MODULE_REGISTER(audio, CONFIG_CLIP_LOG_LEVEL);
+
+/* Memory slab for DMIC buffers */
+K_MEM_SLAB_DEFINE_STATIC(audio_mem_slab, AUDIO_BLOCK_SIZE, 32, 4);
+
+/* DMIC device */
+static const struct device *const dmic_dev = DEVICE_DT_GET(DT_ALIAS(dmic0));
+static const struct device *mic_regulator =
+	DEVICE_DT_GET(DT_NODELABEL(npm1300_ldo1));
+
+/* PDM_EN: P1.14 controls TXS0104E level shifter VCCB (mic signal path) */
+static const struct gpio_dt_spec pdm_en_gpio = {
+	.port = DEVICE_DT_GET(DT_NODELABEL(gpio1)),
+	.pin = 14,
+	.dt_flags = GPIO_ACTIVE_HIGH,
+};
+
+/* PCM stream configuration for DMIC */
+static struct pcm_stream_cfg audio_stream = {
+    .pcm_rate = AUDIO_SAMPLE_RATE,
+    .pcm_width = AUDIO_SAMPLE_BITS,
+    .block_size = AUDIO_BLOCK_SIZE,
+    .mem_slab = &audio_mem_slab,
+};
+
+/* DMIC configuration */
+static struct dmic_cfg audio_cfg = {
+    .io = {
+        .min_pdm_clk_freq = 1280000,
+        .max_pdm_clk_freq = 1280000,
+        .min_pdm_clk_dc = 40,
+        .max_pdm_clk_dc = 60,
+    },
+    .streams = &audio_stream,
+    .channel = {
+        .req_num_streams = 1,
+        .req_num_chan = AUDIO_CHANNELS,
+    },
+};
+
+static struct audio_pcm_state pcm_state;
+
+/* Recording state */
+static bool recording_active = false;
+/* Fixed for one recording. Never enable midway through a private session. */
+static bool live_audio;
+/* True from audio_start_common's sem-give until the audio thread finishes
+ * (or skips) audio_start_recording_internal — the window where the state
+ * machine says RECORDING but recording_active is still false and a STOP
+ * must reach audio_stop_recording's pending-start path, not be gated out.
+ * That window is long: the start waits for the haptic buzz to end and for
+ * the mic, encoder and DMIC to settle. It is cleared ONLY when the init is
+ * done (or skipped, or failed). Clearing it at dequeue, as it once was,
+ * left the whole init with both flags false: the dispatcher's STOP gate
+ * committed IDLE without stopping anything and the microphone went on
+ * recording with the device showing IDLE. */
+static volatile bool start_pending;
+/* True while the audio thread is inside audio_start_recording_internal():
+ * the mic, the codec and the CPU boost are being acquired, so a STOP must
+ * wait for the unwind rather than return at once. */
+static volatile bool start_in_init;
+static enum audio_mode current_mode = AUDIO_MODE_MERGE;
+static int opus_channels = 1;
+
+/* Start requests travel with their own parameters and a generation
+ * number. A plain "flag + semaphore" protocol could not cancel a start that
+ * was already queued: a STOP in the start window only set stop_requested,
+ * the next START cleared it again, and the leftover token then started a
+ * recording nobody had asked for — the state machine said IDLE while the
+ * mic kept writing to the card ("zombie recording", CLIP-015-001). Now
+ * every START and every STOP bumps start_gen; the audio thread drops queued
+ * requests whose generation is not the current one, and initialises from
+ * the request's own parameters instead of globals a newer START may have
+ * overwritten. */
+struct audio_start_req {
+    uint32_t gen;
+    enum audio_mode mode;
+    char session_id[STORAGE_SESSION_ID_LEN];
+};
+
+K_MSGQ_DEFINE(audio_start_q, sizeof(struct audio_start_req), 4, 4);
+static volatile uint32_t start_gen;
+
+/* Mutex for protecting recording state */
+static K_MUTEX_DEFINE(audio_state_mutex);
+
+/* Stop request flag */
+static volatile bool stop_requested = false;
+
+/* Semaphore: audio thread signals when stop cleanup is done */
+static struct k_sem stop_done_sem;
+
+/* Pause state */
+static volatile bool pause_requested = false;
+static volatile bool is_paused = false;
+
+/* Current session ID */
+static char current_session_id[32] = {0};
+static uint32_t recording_frame_count = 0;
+
+/* Storage integration */
+static struct storage_file current_storage_file = {0};
+/* Files actually created this session (incremented only on a successful
+ * storage_create_file). Passed to storage_close_session — the old code
+ * passed current_file_index, which is 1 even when the first file failed,
+ * so stop wrote files:1 into session.json with ZERO files on disk. */
+static uint32_t files_created;
+/* A failed write, flush or close must never produce an upload job. */
+static bool storage_failed;
+
+/* Audio energy level (0-10) for visualization */
+static uint8_t audio_energy_level = 0;
+/* The same frame's level for the OLED waveform: 0-100, linear in dB. */
+static uint8_t audio_energy_fine = 0;
+static uint8_t audio_energy_history[13];  /* History for trend display */
+static int audio_energy_history_index = 0;
+static bool audio_energy_history_filled = false;
+static K_MUTEX_DEFINE(audio_energy_mutex);
+
+/* Statistics */
+static struct audio_stats stats = {0};
+static uint64_t encode_time_total_us = 0;
+static uint64_t dsp_time_total_us = 0;
+
+/* CPU cycle counter helpers (DWT->CYCCNT at 128 MHz) */
+#define CPU_FREQ_HZ 128000000
+static inline uint32_t cyc_to_us(uint32_t cycles)
+{
+	return (uint32_t)((uint64_t)cycles * 1000000ULL / CPU_FREQ_HZ);
+}
+static inline uint32_t cyc_start(void) { return DWT->CYCCNT; }
+static inline uint32_t cyc_end(uint32_t start) { return DWT->CYCCNT - start; }
+
+/* Audio recording thread */
+K_THREAD_STACK_DEFINE(audio_thread_stack, CONFIG_CLIP_AUDIO_STACK_SIZE);
+static struct k_thread audio_thread_data;
+static k_tid_t audio_thread_id;
+
+/* Opus encoder state */
+static OpusEncoder *opus_encoder = NULL;
+
+/* Cached encoder parameters for reinit detection */
+static struct {
+    uint32_t bitrate;
+    uint8_t complexity;
+    int channels;
+    bool initialized;
+} encoder_params = {0};
+
+/* Forward declarations */
+static int init_opus_encoder(void);
+static void cleanup_opus_encoder(void);
+static bool encoder_params_changed(void);
+static int mic_power_on(void);
+static int mic_power_off(void);
+static int audio_start_recording_internal(enum audio_mode mode);
+static int audio_stop_recording_internal(void);
+static void calculate_energy_level(int16_t *pcm_data, int frame_size);
+static void dmic_flush_initial(void);
+
+/* Static Opus packet buffer (shared across encoding operations) */
+static uint8_t opus_packet[AUDIO_MAX_PACKET_SIZE];
+
+int audio_init(void)
+{
+    int ret;
+
+    if (!device_is_ready(dmic_dev)) {
+        LOG_ERR("dmic not ready");
+        return -ENODEV;
+    }
+
+    current_mode = AUDIO_MODE_MERGE;  /* Both modes use merge (L+R → mono) */
+
+    /* Set channels */
+    if (current_mode == AUDIO_MODE_STEREO) {
+        opus_channels = 2;
+    } else {
+        opus_channels = 1;
+    }
+
+    /* Configure channel map */
+    audio_cfg.channel.req_chan_map_lo = dmic_build_channel_map(0, 0, PDM_CHAN_LEFT);
+    audio_cfg.channel.req_chan_map_lo |= dmic_build_channel_map(1, 0, PDM_CHAN_RIGHT);
+
+    /* Configure DMIC */
+    ret = dmic_configure(dmic_dev, &audio_cfg);
+    if (ret < 0) {
+        LOG_ERR("dmic_cfg: %d", ret);
+        return ret;
+    }
+
+    /* Set microphone gain - 0x48 = +16 dB for balanced near/far-field
+     * (PDM GAINL/GAINR: 0.5 dB steps around the 0x28 reset value, i.e. 0 dB) */
+#ifdef NRF_PDM0_S
+    nrf_pdm_gain_set(NRF_PDM0_S, 0x48, 0x48);
+#else
+    nrf_pdm_gain_set(NRF_PDM0_NS, 0x48, 0x48);
+#endif
+
+    /* Initialize stop-done semaphore */
+    k_sem_init(&stop_done_sem, 0, 1);
+
+    /* Start audio recording thread */
+    audio_thread_id = k_thread_create(&audio_thread_data,
+                      audio_thread_stack,
+                      CONFIG_CLIP_AUDIO_STACK_SIZE,
+                      audio_recording_thread,
+                      NULL, NULL, NULL,
+                      CONFIG_CLIP_AUDIO_THREAD_PRIORITY, 0, K_NO_WAIT);
+    if (!audio_thread_id) {
+        LOG_ERR("Failed to create audio thread");
+        return -ENOMEM;
+    }
+    k_thread_name_set(&audio_thread_data, "audio_rec");
+
+    return 0;
+}
+
+void audio_cleanup(void)
+{
+    audio_stop_recording();
+}
+
+/* The session id is the start time in whole seconds (the uptime while no
+ * time was ever set), and it has to be unique. Two recordings that begin in
+ * the same second -- a stop in the start window followed by a start -- used
+ * to share one session tree, and the second wrote over the first. So an id
+ * is never at or before the last one of this boot while the clock stands
+ * still, and never one that is already on the card: after a power cycle the
+ * clock restarts at its last saved second. */
+static char last_session_id[15];
+
+/* Seconds since the epoch of a date id (days_from_civil), to tell a clock
+ * that was set back a little from one that was set to another time: more
+ * than two minutes back is a new time, and it is followed again -- the
+ * phone corrected a wrong clock, and the recordings should carry it. */
+static int64_t session_id_seconds(const char *id)
+{
+    int64_t year = (id[0] - '0') * 1000 + (id[1] - '0') * 100 + (id[2] - '0') * 10 + id[3] - '0';
+    int64_t month = (id[4] - '0') * 10 + id[5] - '0';
+    int64_t day = (id[6] - '0') * 10 + id[7] - '0';
+    int64_t era, yoe, doy, doe;
+
+    year -= month <= 2;
+    era = (year >= 0 ? year : year - 399) / 400;
+    yoe = year - era * 400;
+    doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+    doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return (era * 146097 + doe - 719468) * 86400 +
+           ((id[8] - '0') * 10 + id[9] - '0') * 3600 +
+           ((id[10] - '0') * 10 + id[11] - '0') * 60 +
+           (id[12] - '0') * 10 + id[13] - '0';
+}
+
+/* One second later. An id that is not a date (no time was ever set) just
+ * counts on. */
+static void session_id_next_second(char *id)
+{
+    static const uint8_t days_in_month[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    uint32_t year = (id[0] - '0') * 1000 + (id[1] - '0') * 100 + (id[2] - '0') * 10 + id[3] - '0';
+    uint32_t month = (id[4] - '0') * 10 + id[5] - '0';
+    uint32_t day = (id[6] - '0') * 10 + id[7] - '0';
+    uint32_t hour = (id[8] - '0') * 10 + id[9] - '0';
+    uint32_t minute = (id[10] - '0') * 10 + id[11] - '0';
+    uint32_t second = (id[12] - '0') * 10 + id[13] - '0';
+    bool leap;
+    uint32_t last_day;
+
+    if (id[0] == '0') {
+        for (int i = 13; i >= 0; i--) {
+            if (id[i] < '9') {
+                id[i]++;
+                return;
+            }
+            id[i] = '0';
+        }
+        return;
+    }
+
+    second++;
+    if (second > 59) {
+        second = 0;
+        minute++;
+    }
+    if (minute > 59) {
+        minute = 0;
+        hour++;
+    }
+    if (hour > 23) {
+        hour = 0;
+        day++;
+    }
+    leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    if (month < 1 || month > 12) {
+        return;
+    }
+    last_day = days_in_month[month - 1] + (month == 2 && leap);
+    if (day > last_day) {
+        day = 1;
+        month++;
+    }
+    if (month > 12) {
+        month = 1;
+        year++;
+    }
+    snprintf(id, 15, "%04u%02u%02u%02u%02u%02u", year, month, day, hour, minute, second);
+}
+
+static void generate_session_id(char *id, size_t size)
+{
+    uint16_t year;
+    uint8_t month, day, hour, min, sec;
+
+    /* Always 14 digits */
+    if (clip_get_current_time(&year, &month, &day, &hour, &min, &sec)) {
+        /* Time synchronized: YYYYMMDDHHMMSS */
+        snprintf(id, size, "%04d%02d%02d%02d%02d%02d",
+            year, month, day, hour, min, sec);
+    } else {
+        /* Time not set: use 0 + uptime */
+        snprintf(id, size, "0%013u", (uint32_t)(k_uptime_get() / 1000));
+        LOG_DBG("time unset, using uptime session id");
+    }
+
+    /* Newer than the last id of this boot: the same kind of id (a date or
+     * the uptime), and the clock not set to another time. */
+    if (last_session_id[0] != '\0' && last_session_id[0] == id[0] &&
+        strcmp(id, last_session_id) <= 0 &&
+        (id[0] == '0' ||
+         session_id_seconds(last_session_id) - session_id_seconds(id) <= 120)) {
+        strcpy(id, last_session_id);
+        session_id_next_second(id);
+    }
+
+    /* Not one that is already on the card. */
+    for (int tries = 0; tries < 60 && storage_session_exists(id); tries++) {
+        session_id_next_second(id);
+    }
+
+    strcpy(last_session_id, id);
+}
+
+int audio_start_recording(enum audio_mode mode)
+{
+    int ret;
+
+    /* Lock to protect session_id and state variables */
+    k_mutex_lock(&audio_state_mutex, K_FOREVER);
+
+    if (recording_active) {
+        k_mutex_unlock(&audio_state_mutex);
+        LOG_WRN("Recording already active");
+        return -EBUSY;
+    }
+
+    /* Store mode for audio thread */
+    current_mode = mode;
+    if (current_mode == AUDIO_MODE_STEREO) {
+        opus_channels = 2;
+    } else {
+        opus_channels = 1;
+    }
+
+    generate_session_id(current_session_id, sizeof(current_session_id));
+
+    /* Reset counters */
+    recording_frame_count = 0;
+    stop_requested = false;
+    start_pending = true;
+    k_sem_reset(&stop_done_sem);
+
+    /* The stats belong to the session being started, not to the previous
+     * one: a STOP that lands in the start window reports them, and it used
+     * to answer with the last recording's duration and size. */
+    stats.recording_time_ms = 0;
+    stats.frames_encoded = 0;
+    stats.total_bytes = 0;
+
+    /* Hand this request and its generation to the audio thread. */
+    struct audio_start_req req = {
+        .gen = ++start_gen,
+        .mode = mode,
+    };
+    strncpy(req.session_id, current_session_id, sizeof(req.session_id) - 1);
+    ret = k_msgq_put(&audio_start_q, &req, K_NO_WAIT);
+    if (ret != 0) {
+        start_pending = false;
+        k_mutex_unlock(&audio_state_mutex);
+        LOG_ERR("start queue full");
+        return -ENOMSG;
+    }
+    k_mutex_unlock(&audio_state_mutex);
+    return 0;
+}
+
+int audio_stop_recording(void)
+{
+    bool in_init;
+
+    k_mutex_lock(&audio_state_mutex, K_FOREVER);
+
+    /* Bumping the generation cancels any start still queued (the audio
+     * thread drops requests with a stale generation) and marks the one
+     * being initialised as stopped. */
+    start_gen++;
+
+    if (!recording_active) {
+        /* Recording not yet active: a start is queued or the audio thread
+         * is still inside its init. Either way the request is cancelled by
+         * the generation bump above. */
+        in_init = start_in_init;
+        stop_requested = true;
+        start_pending = false;
+        k_mutex_unlock(&audio_state_mutex);
+
+        if (in_init) {
+            /* The init has acquired (or is acquiring) the mic, the codec
+             * and the CPU boost, and it unwinds only when it notices the
+             * stop. Wait for that, as a stop of a running recording waits
+             * for its cleanup: when STOP returns, the heap and the mic are
+             * free and the next START or WiFi bring-up cannot hit "busy". */
+            if (k_sem_take(&stop_done_sem, K_MSEC(5000)) != 0) {
+                LOG_WRN("audio stop timeout (start in progress)");
+                return -ETIMEDOUT;
+            }
+        }
+        return 0;
+    }
+
+    /* Set stop request flag - audio thread will handle cleanup.
+     * Pause polling loop checks stop_requested, so no semaphore needed.
+     */
+    stop_requested = true;
+
+    k_mutex_unlock(&audio_state_mutex);
+
+    /* Wait for audio thread to finish cleanup (file close + sync on slow SD) */
+    if (k_sem_take(&stop_done_sem, K_MSEC(5000)) != 0) {
+        LOG_WRN("audio stop timeout (slow SD?)");
+        return -ETIMEDOUT;
+    }
+
+    return 0;
+}
+
+int audio_pause_recording(void)
+{
+    k_mutex_lock(&audio_state_mutex, K_FOREVER);
+
+    if (!recording_active || is_paused) {
+        k_mutex_unlock(&audio_state_mutex);
+        return 0;
+    }
+
+    /* Set pause request flag */
+    pause_requested = true;
+    k_mutex_unlock(&audio_state_mutex);
+    return 0;
+}
+
+int audio_resume_recording(void)
+{
+    k_mutex_lock(&audio_state_mutex, K_FOREVER);
+
+    if (!recording_active || !is_paused) {
+        k_mutex_unlock(&audio_state_mutex);
+        return 0;
+    }
+
+    /* Clear paused state - audio thread's polling loop will detect this */
+    is_paused = false;
+    k_mutex_unlock(&audio_state_mutex);
+    return 0;
+}
+
+bool audio_is_recording(void)
+{
+    k_mutex_lock(&audio_state_mutex, K_FOREVER);
+    bool is_active = recording_active;
+    k_mutex_unlock(&audio_state_mutex);
+
+    return is_active;
+}
+
+int audio_add_bookmark(void)
+{
+    uint32_t recording_sec;
+    struct audio_stats stats;
+
+    /* Check if recording is active */
+    if (!audio_is_recording()) {
+        return -EINVAL;
+    }
+
+    /* Get current statistics */
+    if (audio_get_stats(&stats) != 0) {
+        return -EIO;
+    }
+
+    /* Calculate recording time in seconds */
+    recording_sec = stats.recording_time_ms / 1000;
+
+    /* Add bookmark via storage module */
+    return storage_add_bookmark(current_session_id, recording_sec);
+}
+
+uint32_t audio_recording_elapsed_sec(void)
+{
+	/* Read the frame count, a single word, not the 64-bit time the audio
+	 * thread updates in two stores: this runs on the display thread. */
+	return (uint32_t)((uint64_t)stats.frames_encoded * AUDIO_FRAME_MS / 1000U);
+}
+
+int audio_get_stats(struct audio_stats *stats_out)
+{
+    if (!stats_out) {
+        return -EINVAL;
+    }
+
+    /* Calculate average if recording stopped */
+    if (!recording_active && stats.frames_encoded > 0) {
+        stats.encode_time_avg_us = (uint32_t)(encode_time_total_us / stats.frames_encoded);
+    }
+
+    memcpy(stats_out, &stats, sizeof(stats));
+    return 0;
+}
+
+uint32_t audio_thread_stack_free(void)
+{
+    size_t unused = 0;
+
+    if (audio_thread_id == NULL ||
+        k_thread_stack_space_get(audio_thread_id, &unused) != 0) {
+        return 0;
+    }
+    return (uint32_t)unused;
+}
+
+const char *audio_get_session_id(void)
+{
+    k_mutex_lock(&audio_state_mutex, K_FOREVER);
+
+    /* Return session_id if it's set, even if recording not fully started yet
+     * This allows AT+START to return session_id immediately */
+    if (current_session_id[0] == '\0') {
+        k_mutex_unlock(&audio_state_mutex);
+        return NULL;
+    }
+
+    /* Copy to static buffer for thread safety */
+    static char session_id_copy[STORAGE_SESSION_ID_LEN];
+    strncpy(session_id_copy, current_session_id, sizeof(session_id_copy) - 1);
+    session_id_copy[sizeof(session_id_copy) - 1] = '\0';
+
+    k_mutex_unlock(&audio_state_mutex);
+    return session_id_copy;
+}
+
+bool audio_is_paused(void)
+{
+    k_mutex_lock(&audio_state_mutex, K_FOREVER);
+    bool paused = is_paused;
+    k_mutex_unlock(&audio_state_mutex);
+
+    return paused;
+}
+
+bool audio_start_pending(void)
+{
+    k_mutex_lock(&audio_state_mutex, K_FOREVER);
+    bool pending = start_pending;
+    k_mutex_unlock(&audio_state_mutex);
+
+    return pending;
+}
+
+/* The haptic motor's mechanical noise couples into the PDM mics; a
+ * confirmation buzz that overlaps capture ends up recorded at the start of
+ * the session. Wait (bounded) for any queued/running pattern to finish
+ * before the mics are powered on. */
+static void audio_wait_haptic_quiet(void)
+{
+	bool waited = false;
+
+	for (int i = 0; i < 75 && haptic_is_busy() && !stop_requested; i++) {
+		waited = true;
+		k_sleep(K_MSEC(20));
+	}
+	if (waited) {
+		/* Electrical off is not mechanical quiet: the eccentric-mass
+		 * motor rings down after the GPIO deasserts and the residual
+		 * vibration couples into the mics. Kept SHORT on purpose —
+		 * recording-start content matters more than a perfectly clean
+		 * first instant. Trade residual buzz vs lost audio here. */
+		k_sleep(K_MSEC(50));
+	}
+}
+
+/* Release both codecs at stop and on every failed start so Wi-Fi and
+ * subsequent recordings can reuse the entire application heap. */
+static void release_codec_state(void)
+{
+    cleanup_opus_encoder();
+    encoder_params.initialized = false;
+#ifdef CONFIG_SPEEXDSP
+    audio_denoise_stop();
+#endif
+}
+
+static int audio_start_recording_internal(enum audio_mode mode)
+{
+	audio_wait_haptic_quiet();
+
+    int ret;
+
+    /* Ensure DWT cycle counter is enabled for timing measurement */
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CYCCNT = 0;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+
+    /* Reset statistics */
+    memset(&stats, 0, sizeof(stats));
+    stats.encode_time_min_us = UINT32_MAX;
+    encode_time_total_us = 0;
+    dsp_time_total_us = 0;
+
+    audio_pcm_reset(&pcm_state);
+
+    /* Reset file index */
+    files_created = 0;
+    storage_failed = false;
+
+    /* Boost CPU to 128MHz for encoding, before mic power-on.
+     * The 10ms mic stabilization delay also serves as CPU frequency
+     * settling time.
+     */
+    clip_cpu_boost_acquire();
+
+    /* Power on microphone with delay for stabilization */
+    ret = mic_power_on();
+    if (ret < 0) {
+        LOG_ERR("power on microphone: %d", ret);
+        clip_cpu_boost_release();
+        return ret;
+    }
+
+    /* Initialize Opus encoder (only if not initialized or params changed) */
+    live_audio = mode == AUDIO_MODE_MERGE && transfer_live_enabled();
+    ret = init_opus_encoder();
+    if (ret < 0 && live_audio) {
+        /* A preview failure must not take away offline recording. */
+        release_codec_state();
+        live_audio = false;
+        ret = init_opus_encoder();
+    }
+    if (ret < 0) {
+        LOG_ERR("init Opus encoder: %d", ret);
+        mic_power_off();
+        clip_cpu_boost_release();
+        return ret;
+    }
+
+#ifdef CONFIG_SPEEXDSP
+    /* Process one stream before it fans out to storage and live upload.
+     * A connection or transport change must never change the recording mode. */
+    const struct clip_config *config = &clip_get_context()->config;
+    ret = audio_denoise_start(mode == AUDIO_MODE_MERGE && config->mode == MODE_ENHANCED,
+                              config->noise_suppress, config->dereverb_enabled);
+    stats.denoise_active = ret > 0;
+    stats.dereverb_active = stats.denoise_active && config->dereverb_enabled;
+    if (ret < 0) {
+        /* Preserve capture even if memory is exhausted. Retry next session. */
+        LOG_WRN("Recording without SpeexDSP: %d", ret);
+    }
+#endif
+
+    /* Start DMIC */
+    ret = dmic_trigger(dmic_dev, DMIC_TRIGGER_START);
+    if (ret < 0) {
+        LOG_ERR("start DMIC: %d", ret);
+        mic_power_off();
+        clip_cpu_boost_release();
+        release_codec_state();
+        return ret;
+    }
+
+    /* Discard initial frames to eliminate mic power-up pop */
+    dmic_flush_initial();
+
+    /* Create storage session + first file — done AFTER mic/opus/dmic init
+     * so a failure in those steps doesn't leak an orphan session. */
+    if (!stop_requested) {
+        uint8_t channels = (mode == AUDIO_MODE_STEREO) ? 2 : 1;
+        const char *mode_str = (mode == AUDIO_MODE_STEREO) ? "stereo" : "mono";
+        ret = storage_create_session(current_session_id, channels,
+                                     AUDIO_SAMPLE_RATE, mode_str);
+        if (ret != 0) {
+            /* Even after the collision search, a pre-existing session must
+             * never be opened, tagged for upload or removed on failure. */
+            LOG_WRN("create storage session: %d", ret);
+            current_session_id[0] = '\0';
+            (void)dmic_trigger(dmic_dev, DMIC_TRIGGER_STOP);
+            mic_power_off();
+            clip_cpu_boost_release();
+            release_codec_state();
+            return ret;
+        }
+
+        ret = storage_create_file(&current_storage_file, current_session_id, 1);
+        if (ret != 0) {
+            /* Hard-fail the start: continuing meant recording_active with
+             * no open file (every frame silently dropped) and a stop that
+             * wrote files:1 into session.json with ZERO files on disk —
+             * a json-only phantom the scan trusts forever. Tear the
+             * just-created session down and surface Rec Fail. */
+            LOG_ERR("first file create %d, abort", ret);
+            storage_abort_session(current_session_id);
+            (void)dmic_trigger(dmic_dev, DMIC_TRIGGER_STOP);
+            current_session_id[0] = '\0';
+            mic_power_off();
+            clip_cpu_boost_release();
+            release_codec_state();
+            return ret;
+        }
+        files_created++;
+        LOG_DBG("Recording to: %s", current_storage_file.filename);
+    } else {
+        /* STOP arrived during initialization. No file was created. */
+        memset(&current_storage_file, 0, sizeof(current_storage_file));
+    }
+
+    recording_active = true;
+    is_paused = false;
+    /* Only now is the start no longer pending: until this line a STOP must
+     * take audio_stop_recording's pending-start path. */
+    start_pending = false;
+    if (live_audio && !stop_requested) {
+        transfer_live_begin(current_session_id, false);
+    } else {
+        live_audio = false;
+    }
+
+    LOG_INF("rec %ukbps %s", CONFIG_CLIP_ENHANCED_BITRATE / 1000, current_session_id);
+    return 0;
+}
+
+/* Internal stop function */
+static int audio_stop_recording_internal(void)
+{
+    int ret;
+    uint32_t duration_sec;
+
+    if (!recording_active) {
+        return 0;
+    }
+
+    if (live_audio) {
+        transfer_live_end(true);
+        live_audio = false;
+    }
+    recording_active = false;
+    is_paused = false;
+
+    /* Stop DMIC */
+    ret = dmic_trigger(dmic_dev, DMIC_TRIGGER_STOP);
+    if (ret < 0) {
+        LOG_ERR("stop DMIC: %d", ret);
+    }
+
+    /* Close storage file if open */
+    if (current_storage_file.is_open) {
+        ret = storage_close_file(&current_storage_file);
+        if (ret != 0) {
+            storage_failed = true;
+            LOG_WRN("close storage file: %d", ret);
+        }
+    }
+
+    /* Calculate average encode time */
+    if (stats.frames_encoded > 0) {
+        stats.encode_time_avg_us = (uint32_t)(encode_time_total_us / stats.frames_encoded);
+    }
+
+    /* Close storage session — or remove it when not one frame was written:
+     * a STOP that caught the start right after the file was created must not
+     * leave an empty session (a 0-byte file) on the card. */
+    if (files_created > 0 && recording_frame_count == 0) {
+        ret = storage_abort_session(current_session_id);
+        if (ret != 0) {
+            LOG_WRN("remove empty session: %d", ret);
+        }
+    } else if (files_created > 0) {
+        duration_sec = stats.recording_time_ms / 1000;
+        ret = storage_close_session(current_session_id, duration_sec, files_created,
+                                    !storage_failed);
+        if (ret != 0) {
+            LOG_WRN("close storage session: %d", ret);
+        }
+    }
+
+    /* Sync time baseline so reboot doesn't lose accumulated uptime */
+    config_sync_time();
+
+    /* Power off microphone to save power */
+    mic_power_off();
+
+    clip_cpu_boost_release();
+
+    release_codec_state();
+
+    return 0;
+}
+
+/* Audio recording thread */
+void audio_recording_thread(void *p1, void *p2, void *p3)
+{
+    int ret;
+    void *buffer = NULL;
+    uint32_t size;
+    uint16_t year;
+    uint8_t month, day, hour, min, sec;
+    int dmic_timeout_count = 0;  /* For DMIC recovery */
+
+    ARG_UNUSED(p1);
+    ARG_UNUSED(p2);
+    ARG_UNUSED(p3);
+
+    while (true) {
+        struct audio_start_req req;
+
+        /* Wait for a start request (blocks here) */
+        k_msgq_get(&audio_start_q, &req, K_FOREVER);
+
+        /* Stale: a STOP (or a newer START) came after this request was
+         * queued. Drop it — never start it. (start_pending stays as it is:
+         * a newer request may still be queued, and the STOP that made this
+         * one stale has already cleared it.) */
+        if (req.gen != start_gen || stop_requested) {
+            stop_requested = false;
+            continue;
+        }
+
+        /* Initialise from the request's own parameters. */
+        current_mode = req.mode;
+        opus_channels = (req.mode == AUDIO_MODE_STEREO) ? 2 : 1;
+        strncpy(current_session_id, req.session_id, sizeof(current_session_id) - 1);
+        current_session_id[sizeof(current_session_id) - 1] = '\0';
+
+        /* Perform initialization in audio thread context */
+        start_in_init = true;
+        ret = audio_start_recording_internal(req.mode);
+        start_in_init = false;
+        if (ret < 0) {
+            start_pending = false;
+            LOG_ERR("start recording: %d", ret);
+            /* The dispatcher already committed RECORDING when it accepted
+             * the START. Tell it the start failed so it goes back to IDLE;
+             * staying in RECORDING with nothing recording refused every
+             * later START ("already recording") and STOP ("not recording")
+             * until reboot. */
+            display_post_error("Cannot Record", "Try Again");
+            clip_post_event(CLIP_EVENT_STOP);
+            /* A STOP that is waiting for this start to unwind (see
+             * audio_stop_recording) must not sit out its timeout. Every
+             * START resets the semaphore, so the token is never seen by a
+             * later stop of a running recording. */
+            k_sem_give(&stop_done_sem);
+            continue;
+        }
+
+        /* Recording loop - process audio until stop requested */
+        bool self_aborted = false;
+
+        while (!stop_requested) {
+            /* Check for pause request */
+            if (pause_requested) {
+                pause_requested = false;
+                if (live_audio) {
+                    transfer_live_end(false);
+                }
+
+                /* A pause before the first frame has no bytes to flush.
+                 * Reuse that initial file rather than leave a zero-byte gap. */
+                if (current_storage_file.is_open && current_storage_file.frames_written &&
+                    storage_close_file(&current_storage_file)) {
+                    storage_failed = true;
+                    self_aborted = !stop_requested;
+                    display_post_error("Rec Stopped", "SD Error");
+                    break;
+                }
+
+                /* Stop DMIC and mic power to save power */
+                dmic_trigger(dmic_dev, DMIC_TRIGGER_STOP);
+                mic_power_off();
+
+                is_paused = true;
+                LOG_DBG("Recording paused at %u sec", (unsigned int)(stats.recording_time_ms / 1000));
+
+                /* Wait for resume signal */
+                while (is_paused && !stop_requested) {
+                    k_sleep(K_MSEC(100));
+                }
+
+                /* Check if stop was requested while paused */
+                if (stop_requested) {
+                    break;
+                }
+
+                /* Open the next segment only on the next encoded frame. */
+
+                /* Power on mic and restart DMIC (after any haptic
+                 * pattern has finished — see audio_wait_haptic_quiet) */
+                audio_wait_haptic_quiet();
+                mic_power_on();
+                ret = dmic_trigger(dmic_dev, DMIC_TRIGGER_START);
+                if (ret < 0) {
+                    LOG_ERR("restart DMIC: %d", ret);
+                    self_aborted = !stop_requested;
+                    break;
+                }
+
+                /* Discard initial frames for DMIC settling */
+                dmic_flush_initial();
+                if (live_audio && !stop_requested) {
+                    transfer_live_begin(current_session_id, true);
+                }
+
+                LOG_DBG("Recording resumed");
+                continue;
+            }
+
+            /* Read one audio block from DMIC.
+             * Use a generous timeout to tolerate transient scheduling delays
+             * caused by BLE activity (BT RX thread runs at higher priority).
+             * With 32 buffers (640ms queue), the DMIC can absorb short gaps.
+             */
+            ret = dmic_read(dmic_dev, 0, &buffer, &size, 200);
+            if (ret < 0) {
+                LOG_DBG("dmic_read: err=%d consec=%d frames=%u",
+                        ret, dmic_timeout_count + 1, stats.frames_encoded);
+                if (ret == -EAGAIN) {
+                    /* Timeout - track consecutive timeouts for recovery */
+                    dmic_timeout_count++;
+
+                    if (dmic_timeout_count >= 2) {
+                        /* Random SD flush spikes (>40 ms, card-internal GC/WL) stall the
+		 * audio thread past the 2-block DMIC queue — self-recovering,
+	 * baseline behavior (structural fix = dedicated writer thread).
+	 * DBG: known noise, not actionable on-device. */
+		LOG_DBG("DMIC timeout, retrigger");
+                        LOG_WRN("DSP=%uus enc=%uus (frm=%u)",
+                                stats.frames_encoded > 0 ?
+                                    (uint32_t)(dsp_time_total_us / stats.frames_encoded) : 0,
+                                stats.frames_encoded > 0 ?
+                                    (uint32_t)(encode_time_total_us / stats.frames_encoded) : 0,
+                                stats.frames_encoded);
+                        dmic_timeout_count = 0;
+
+                        /* Try to recover DMIC */
+                        dmic_trigger(dmic_dev, DMIC_TRIGGER_STOP);
+                        k_sleep(K_MSEC(10));
+                        ret = dmic_trigger(dmic_dev, DMIC_TRIGGER_START);
+                        if (ret < 0) {
+                            LOG_ERR("DMIC recovery failed: %d", ret);
+                        } else {
+                            dmic_flush_initial();
+                            LOG_DBG("DMIC recovered");
+                        }
+                    }
+                    continue;
+                }
+                LOG_ERR("DMIC read error: %d", ret);
+                stats.dropped_frames++;
+                self_aborted = !stop_requested;
+                break;
+            }
+
+            /* Reset timeout counter on successful read */
+            dmic_timeout_count = 0;
+
+            /* Validate block size */
+            if (size != AUDIO_BLOCK_SIZE) {
+                LOG_WRN("Invalid block size: %u (expected %u)", size, AUDIO_BLOCK_SIZE);
+                k_mem_slab_free(&audio_mem_slab, buffer);
+                buffer = NULL;
+                stats.dropped_frames++;
+                continue;
+            }
+
+            /* Process the complete 20 ms frame before storage and live upload */
+            uint32_t dsp_cyc = cyc_start();
+            int16_t *pcm_data = current_mode == AUDIO_MODE_STEREO ? buffer :
+                                audio_pcm_process(&pcm_state, buffer);
+            uint32_t dsp_us = cyc_to_us(cyc_end(dsp_cyc));
+            dsp_time_total_us += dsp_us;
+
+            /* Check encoder state */
+            if (!opus_encoder) {
+                LOG_ERR("Opus encoder is NULL!");
+                k_mem_slab_free(&audio_mem_slab, buffer);
+                stats.dropped_frames++;
+                continue;
+            }
+
+            /* Measure encode time with DWT cycle counter */
+            uint32_t enc_cyc = cyc_start();
+
+            /* Encode audio */
+            opus_int32 encoded_bytes = opus_encode(
+                opus_encoder,
+                pcm_data,
+                AUDIO_OPUS_FRAME_SIZE,
+                opus_packet,
+                live_audio ? 80 : AUDIO_MAX_PACKET_SIZE
+            );
+
+            /* Calculate encode time in microseconds */
+            uint32_t encode_us = cyc_to_us(cyc_end(enc_cyc));
+
+            /* In stereo the encoder input still points into the DMIC slab. */
+            if (encoded_bytes >= 0 && display_get_state() == UI_STATE_REC_WAVE) {
+                calculate_energy_level(pcm_data, AUDIO_OPUS_FRAME_SIZE);
+            }
+
+            /* Free buffer */
+            k_mem_slab_free(&audio_mem_slab, buffer);
+            buffer = NULL;
+
+            if (encoded_bytes < 0) {
+                LOG_ERR("Opus encode error: %d", encoded_bytes);
+                stats.dropped_frames++;
+                continue;
+            }
+
+            /* Update statistics */
+            stats.frames_encoded++;
+            stats.recording_time_ms = (uint64_t)stats.frames_encoded * AUDIO_FRAME_MS;
+            stats.total_bytes += encoded_bytes;
+            recording_frame_count++;
+
+            /* Update encode time statistics */
+            encode_time_total_us += encode_us;
+            if (encode_us < stats.encode_time_min_us) {
+                stats.encode_time_min_us = encode_us;
+            }
+            if (encode_us > stats.encode_time_max_us) {
+                stats.encode_time_max_us = encode_us;
+            }
+
+            /* Print encode stats every 10 seconds (500 frames at 20ms/frame) */
+            if (stats.frames_encoded % 500 == 0) {
+                (void)(encode_time_total_us / stats.frames_encoded);
+                (void)(dsp_time_total_us / stats.frames_encoded);
+            }
+
+            /* Rollover on the first frame of a new segment. There is no
+             * speculative empty tail at STOP or an immediate pause/resume.
+             * Recording and networking never share the SD card. */
+            uint32_t limit = CLIP_AUDIO_SEGMENT_DURATION_NO_SYNC * (1000 / AUDIO_FRAME_MS);
+            ret = 0;
+            if (current_storage_file.is_open && current_storage_file.frames_written >= limit) {
+                ret = storage_close_file(&current_storage_file);
+            }
+            if (!ret && !current_storage_file.is_open) {
+                ret = storage_create_file(&current_storage_file, current_session_id,
+                                          files_created + 1);
+                if (!ret) {
+                    files_created++;
+                }
+            }
+            if (!ret) {
+                ret = storage_write_frame(&current_storage_file, opus_packet, encoded_bytes);
+                if (!ret && live_audio) {
+                    transfer_live_frame(opus_packet, (size_t)encoded_bytes);
+                }
+            }
+            if (ret) {
+                LOG_ERR("SD recording error: %d", ret);
+                storage_failed = true;
+                self_aborted = !stop_requested;
+                stop_requested = true;
+                display_post_error("Rec Stopped", "Storage Error");
+                ble_notify_event("storage", "error");
+            }
+
+            k_yield();
+        }
+
+        /* Perform cleanup in audio thread context */
+        audio_stop_recording_internal();
+        stop_requested = false;
+        pause_requested = false;
+
+        /* Signal that stop is complete */
+        k_sem_give(&stop_done_sem);
+
+        /* Resync dispatcher to IDLE when the thread aborted on its own
+         * (storage full, DMIC/resume failure) without an external STOP. */
+        if (self_aborted) {
+            clip_post_event(CLIP_EVENT_STOP);
+        }
+
+        LOG_DBG("rec done: %u frm %us %uKB",
+            stats.frames_encoded,
+            (unsigned int)(stats.recording_time_ms / 1000),
+            (unsigned int)(stats.total_bytes / 1024));
+    }
+}
+
+/* Internal functions */
+static bool encoder_params_changed(void)
+{
+    /* Calculate current parameters based on mode */
+    uint32_t actual_bitrate = (current_mode == AUDIO_MODE_STEREO) ?
+        CONFIG_CLIP_NORMAL_BITRATE * 2 : CONFIG_CLIP_ENHANCED_BITRATE;
+    uint8_t effective_complexity = (current_mode == AUDIO_MODE_STEREO) ?
+        CONFIG_CLIP_NORMAL_COMPLEXITY : CONFIG_CLIP_ENHANCED_COMPLEXITY;
+
+    /* Check if parameters changed */
+    if (!encoder_params.initialized) {
+        return true;
+    }
+
+    if (encoder_params.bitrate != actual_bitrate ||
+        encoder_params.complexity != effective_complexity ||
+        encoder_params.channels != opus_channels) {
+        return true;
+    }
+
+    return false;
+}
+
+static int init_opus_encoder(void)
+{
+    int err;
+
+    /* Calculate current parameters based on mode */
+    uint32_t actual_bitrate = (current_mode == AUDIO_MODE_STEREO) ?
+        CONFIG_CLIP_NORMAL_BITRATE * 2 : CONFIG_CLIP_ENHANCED_BITRATE;
+    uint8_t effective_complexity = (current_mode == AUDIO_MODE_STEREO) ?
+        CONFIG_CLIP_NORMAL_COMPLEXITY : CONFIG_CLIP_ENHANCED_COMPLEXITY;
+
+    if (live_audio) {
+        actual_bitrate = 32000;
+        effective_complexity = 1;
+    }
+    /* Check if reinitialization is needed */
+    if (opus_encoder && !encoder_params_changed()) {
+        /* Parameters unchanged, no need to reinit */
+        return 0;
+    }
+
+    /* Destroy old encoder if exists */
+    if (opus_encoder) {
+        cleanup_opus_encoder();
+    }
+
+    /* Create Opus encoder.
+     * AUDIO mode preserves high-frequency detail (fricatives: zhi/chi/shi)
+     * better than VOIP mode for STT transcription accuracy.
+     */
+    opus_encoder = opus_encoder_create(AUDIO_SAMPLE_RATE, opus_channels,
+                       live_audio ? OPUS_APPLICATION_RESTRICTED_CELT : OPUS_APPLICATION_AUDIO, &err);
+    if (!opus_encoder) {
+        LOG_ERR("create Opus encoder: %d", err);
+        return err;
+    }
+
+    /* Set bitrate */
+    err = opus_encoder_ctl(opus_encoder, OPUS_SET_BITRATE((opus_int32)actual_bitrate));
+    if (err != OPUS_OK) {
+        return err;
+    }
+    err = opus_encoder_ctl(opus_encoder, OPUS_SET_VBR(live_audio ? 0 : 1));
+    if (err != OPUS_OK) {
+        return err;
+    }
+    opus_encoder_ctl(opus_encoder, OPUS_SET_VBR_CONSTRAINT(0));
+
+    /* Set complexity from Kconfig (mode-specific) */
+    err = opus_encoder_ctl(opus_encoder, OPUS_SET_COMPLEXITY(effective_complexity));
+    if (err != OPUS_OK) {
+        LOG_ERR("set complexity: %d", err);
+        return err;
+    }
+
+    /* Voice-optimized signal */
+    opus_encoder_ctl(opus_encoder, OPUS_SET_SIGNAL(OPUS_SIGNAL_VOICE));
+
+    /* Input sample depth */
+    opus_encoder_ctl(opus_encoder, OPUS_SET_LSB_DEPTH(16));
+
+    /* Disable DTX, FEC, packet loss */
+    opus_encoder_ctl(opus_encoder, OPUS_SET_DTX(0));
+    opus_encoder_ctl(opus_encoder, OPUS_SET_INBAND_FEC(0));
+    opus_encoder_ctl(opus_encoder, OPUS_SET_PACKET_LOSS_PERC(0));
+    
+
+    /* Update cached parameters */
+    encoder_params.bitrate = actual_bitrate;
+    encoder_params.complexity = effective_complexity;
+    encoder_params.channels = opus_channels;
+    encoder_params.initialized = true;
+
+    return 0;
+}
+
+static void cleanup_opus_encoder(void)
+{
+    if (opus_encoder) {
+        opus_encoder_destroy(opus_encoder);
+        opus_encoder = NULL;
+    }
+}
+
+static int mic_power_on(void)
+{
+    /* Enable PDM level shifter (TXS0104E VCCB) */
+    if (device_is_ready(pdm_en_gpio.port)) {
+        gpio_pin_configure_dt(&pdm_en_gpio, GPIO_OUTPUT_HIGH);
+    }
+    /* Enable mic 1.8V via NPM1300 LDO1 */
+    if (mic_regulator) {
+        int ret = regulator_enable(mic_regulator);
+        if (ret) {
+            LOG_WRN("Mic regulator enable failed: %d", ret);
+            return ret;
+        }
+    }
+    return 0;
+}
+
+static int mic_power_off(void)
+{
+    /* Disable mic 1.8V via NPM1300 LDO1 */
+    if (mic_regulator) {
+        int ret = regulator_disable(mic_regulator);
+        if (ret) {
+            LOG_WRN("Mic regulator disable failed: %d", ret);
+            return ret;
+        }
+    }
+    /* Disable PDM level shifter */
+    if (device_is_ready(pdm_en_gpio.port)) {
+        gpio_pin_set_dt(&pdm_en_gpio, 0);
+    }
+    return 0;
+}
+
+/* Flush initial DMIC frames to discard mic power-up transients */
+#define DMIC_FLUSH_FRAMES CONFIG_CLIP_AUDIO_DMIC_FLUSH_FRAMES
+
+static void dmic_flush_initial(void)
+{
+    void *buf;
+    uint32_t sz;
+
+    for (int i = 0; i < DMIC_FLUSH_FRAMES; i++) {
+        if (dmic_read(dmic_dev, 0, &buf, &sz, AUDIO_FRAME_MS * 2) == 0) {
+            k_mem_slab_free(&audio_mem_slab, buf);
+        }
+    }
+}
+
+/* ========================================
+ * Audio Visualization
+ * ======================================== */
+
+/**
+ * @brief Calculate energy level from PCM data
+ *
+ * Calculates the RMS energy of the entire audio frame and maps it to 0-10 range.
+ * The energy history is only used on the OLED.
+ *
+ * @param pcm_data PCM audio data (mono or stereo interleaved)
+ * @param frame_size Number of samples in pcm_data
+ */
+static void calculate_energy_level(int16_t *pcm_data, int frame_size)
+{
+    int64_t sum_squares = 0;
+
+    /* Calculate RMS energy for the entire frame */
+    for (int i = 0; i < frame_size; i++) {
+        int16_t sample;
+
+        /* Handle stereo vs mono */
+        if (current_mode == AUDIO_MODE_STEREO) {
+            /* Average of L+R channels */
+            int16_t left = pcm_data[i * 2];
+            int16_t right = pcm_data[i * 2 + 1];
+            sample = (left + right) / 2;
+        } else {
+            /* Mono or merged - already processed */
+            sample = pcm_data[i];
+        }
+
+        sum_squares += (int64_t)sample * sample;
+    }
+
+    /* Calculate RMS */
+    int32_t rms = (int32_t)sqrtf((float)sum_squares / frame_size);
+
+    /* Level for the OLED waveform: 0-100, linear in dB between the
+     * microphone's noise floor and a loud voice, so that speech covers
+     * 40-80 of the scale instead of the bottom third (8000 = 32 * 250). */
+    int fine_level = 0;
+
+    if (rms >= 8000) {
+        fine_level = 100;
+    } else if (rms > 250) {
+        fine_level = (int)(100.0f * logf((float)rms / 250.0f) / 3.4657f);
+    }
+
+    /* Map RMS to 0-10 range using logarithmic scale
+     * Adjusted for microphone noise floor (~300-400 RMS)
+     * - rms < 256: level 0 (below noise floor)
+     * - rms 256-511: level 1 (noise floor)
+     * - rms 512-1023: level 2 (quiet speech)
+     * - rms 1024-2047: level 3 (normal speech)
+     * - rms 2048-4095: level 4 (loud speech)
+     * - rms 4096-8191: level 5 (very loud)
+     * - rms 8192-16383: level 6
+     * - rms 16384-20479: level 7
+     * - rms 20480-24575: level 8
+     * - rms 24576-28671: level 9
+     * - rms >= 28672: level 10  (RMS of int16 samples maxes at ~32767)
+     */
+    uint8_t new_level;
+    if (rms < 256) {
+        new_level = 0;
+    } else if (rms < 512) {
+        new_level = 1;
+    } else if (rms < 1024) {
+        new_level = 2;
+    } else if (rms < 2048) {
+        new_level = 3;
+    } else if (rms < 4096) {
+        new_level = 4;
+    } else if (rms < 8192) {
+        new_level = 5;
+    } else if (rms < 16384) {
+        new_level = 6;
+    } else if (rms < 20480) {
+        new_level = 7;
+    } else if (rms < 24576) {
+        new_level = 8;
+    } else if (rms < 28672) {
+        new_level = 9;
+    } else {
+        new_level = 10;
+    }
+
+    /* Update shared data with mutex protection */
+    k_mutex_lock(&audio_energy_mutex, K_FOREVER);
+    audio_energy_level = new_level;
+    audio_energy_fine = (uint8_t)fine_level;
+
+    /* Update energy history for trend display */
+    audio_energy_history[audio_energy_history_index] = new_level;
+    audio_energy_history_index = (audio_energy_history_index + 1) % 13;
+    if (audio_energy_history_index == 0) {
+        audio_energy_history_filled = true;
+    }
+
+    k_mutex_unlock(&audio_energy_mutex);
+
+
+}
+
+int audio_get_energy_level(void)
+{
+    int level;
+    k_mutex_lock(&audio_energy_mutex, K_FOREVER);
+    level = audio_energy_level;
+    k_mutex_unlock(&audio_energy_mutex);
+    return level;
+}
+
+int audio_get_energy_fine(void)
+{
+    int level;
+    k_mutex_lock(&audio_energy_mutex, K_FOREVER);
+    level = audio_energy_fine;
+    k_mutex_unlock(&audio_energy_mutex);
+    return level;
+}

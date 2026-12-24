@@ -1,0 +1,5 @@
+# The release script copies only the verified binary, loader and its Linux libraries.
+FROM scratch
+COPY rootfs/ /
+USER 1000:1000
+ENTRYPOINT ["/server"]

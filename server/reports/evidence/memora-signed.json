@@ -1,0 +1,70 @@
+[
+  {
+    "flavor": "production",
+    "version": "1.3.0",
+    "bytes": 824540,
+    "remaining": 125732,
+    "clip_gatt": [
+      1,
+      2,
+      3
+    ],
+    "signed_sha256": "ac8027717c6fcbc3dbf6eecc694f37cf1ad3215770fb3df1fee8cef311b4e1a6",
+    "active_image_hash": "56f4efffbab8a459c238542610476db22b5fe35a845ce62452b7915be2bc299c",
+    "zip_sha256": "262e5759cf2deb421c6889b58c89a3e716117335da6985ff48e204f24cc4e97e",
+    "network_sha256": "e1abfe39d4162faedb30fdd011d4df67f4368acf974f7413cce8805aaf30eba2",
+    "static_ram_bytes": 448136,
+    "unallocated_static_ram_bytes": 2424
+  },
+  {
+    "flavor": "debug",
+    "version": "1.3.0",
+    "bytes": 827868,
+    "remaining": 122404,
+    "clip_gatt": [
+      1,
+      2,
+      3
+    ],
+    "signed_sha256": "6c78b2add092db58a09e5652edb16b701133c48e0aed63c74d3d0b966c181a0d",
+    "active_image_hash": "afa2642598c1c8c7b2f59808e9eb1ad74a2c83fa309d6717043866d3d883fb6a",
+    "zip_sha256": "cbe405cf42038643a29b3c590ddcb9fe3604bc55f2c9ba450cdeb16f15bdda62",
+    "network_sha256": "008bd2396a1c5456f2e06b363fff1c479a23f53bca5c169fc609c080d04afdb0",
+    "static_ram_bytes": 448376,
+    "unallocated_static_ram_bytes": 2184
+  },
+  {
+    "flavor": "production",
+    "version": "1.4.0",
+    "bytes": 826828,
+    "remaining": 123444,
+    "clip_gatt": [
+      1,
+      2,
+      3
+    ],
+    "signed_sha256": "2245c972ab1988ef94976ae7493b7737f1d29cd3770c681f174e34c694a50c20",
+    "active_image_hash": "8e9d8b8521b06ad0fb22a682e2b5bf6f7298a86604fde09c2a06a3ba7f3f970d",
+    "zip_sha256": "835fafedd72c453343dfa260b0754a50a00da9980d4241bb766ebcfbb4c17b31",
+    "network_sha256": "ab88fa1c77a393fbf059b5cbd714d5e715c7b0bc1bff25ef45318dc0f4855ac4",
+    "static_ram_bytes": 448136,
+    "unallocated_static_ram_bytes": 2424
+  },
+  {
+    "flavor": "debug",
+    "version": "1.4.0",
+    "bytes": 830156,
+    "remaining": 120116,
+    "clip_gatt": [
+      1,
+      2,
+      3
+    ],
+    "signed_sha256": "d5ccc57628ca82abea82373266ada145d2063ec897e5fa255388f9d08a5456d0",
+    "active_image_hash": "4049e9f39984cc7a60b1207e3acd08f40dff7638fbfbd7f63637e4c06908eebe",
+    "zip_sha256": "dc7ccac4e579d56ab49d1f200ecc22c7e5a6f6666e6b36a008a01d4f3032d5a5",
+    "network_sha256": "5fb99d112b75347b5b191ce897b817a2b6a80448c9e4c8cf91147ff6c983ddc2",
+    "static_ram_bytes": 448376,
+    "unallocated_static_ram_bytes": 2184
+  }
+]

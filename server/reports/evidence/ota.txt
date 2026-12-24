@@ -1,0 +1,43 @@
+2026-12-22 UTC. Scope: Clip, existing cc.seeed.voice Runner in Clip Test,
+iOS 27 Simulator via the debug TLS bridge to macOS CoreBluetooth.
+No physical iPhone. Values below exclude secrets, network names, BLE addresses
+and all other session identifiers. UTC times are observations, not timing data
+for a transfer benchmark.
+
+Real signed application upgrade
+05:50:15 Preflight 1.1.0 via AT+VERSION. Battery 100%, VBUS present, idle.
+Active application slot 0 verified c052fd241ea30db185d2a1ae326426882ed774497f28263b71c20e0ea9ff3960 pending=false
+No USB mass storage, recording, Wi-Fi job or automatic upload. Two profiles.
+One manual job pending, two durable receipts. No jobs were retried.
+Only the 945268-byte 1.2.0 production BIN was enabled for an SMP write.
+BIN SHA-256 7434a923be95d47abebbff3f66e59200031a61a43e19bc62af5ff530be4c40dc
+Bridge: control notifications, MTU 513, SMP present, FWUP control exchange.
+05:55:26 Starting approved SMP upgrade
+05:57:37 Runner visibly at 99%
+05:57:45 BLE disconnect, temporary discovery failures during reboot
+05:57:55 100%, Runner checking version after reset
+Bridge: rediscovery, MTU 513, SMP present, two VERSION reads.
+05:59:01 Runner reported update successful, Clip rebooted and verified 1.2.0.
+05:59:32 First readback verified slot and version. External-power prerequisite
+no longer true after reboot. No subsequent flash or reset was requested.
+06:02:37 Postflight AT+VERSION 1.2.0. Battery 100%, 4228 mV, no charge error,
+VBUS false, temperature 27, idle, paired, USB storage off.
+Active application slot 0 verified 76308d1d0660b0db43dea459467c10f16e418bf0804b41bd0a595b72b3517fba pending=false
+AT+AP? v=1 mode=sta active=false ready=false connected=false verified=false channel=36 phase=idle
+AT+UP? auto=false count=3 queued=1 wifi_mode=sta active=false
+PASS stored device binding matches the active HTTPS grant. No new cloud handshake inferred.
+PASS keyed comparison of profile names/order, grant identifiers, destination, expiry,
+automatic flag and job receipts matched the preflight baseline. Passwords never queried.
+First upgrade from 1.0.0 was by USB Recovery. Only one real BLE OTA is proven here.
+
+
+Retired mode (1.2.0 only). 06:05 an ownership-confirmed mode change was saved.
+The App did not present the second prompt. No temporary network or file
+transfer was started. A delayed BLE test reproduced the error and passed
+after a page-level fix. This feature was subsequently removed on request.
+06:20:25 Independent readback over BLE after switching the unit back to STA:
+AT+VERSION 1.2.0. AT+GSTAT idle, battery 99%, USB mass storage off.
+AT+UP? auto=false count=3 queued=1 wifi_mode=sta active=false
+AT+AP? mode=sta active=false ready=false connected=false verified=false
+PASS keyed comparison against pre-upgrade network order, authorization
+and three job states unchanged. No Mac Wi-Fi switch. No new recordings.

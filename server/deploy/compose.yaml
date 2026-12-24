@@ -1,0 +1,33 @@
+name: server
+services:
+  server:
+    image: server:${RELEASE:?required}
+    container_name: server
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m
+    pids_limit: 64
+    ports:
+      - "${CLIP_TEST_BIND:?required}:${CLIP_TLS_PORT:-443}:8443/tcp"
+      - "${CLIP_TEST_BIND:?required}:${CLIP_UDP_PORT:-443}:${CLIP_UDP_PORT:-443}/udp"
+    environment:
+      CLIP_SERVER_IPV4: "${CLIP_SERVER_IPV4:-}"
+      CLIP_UDP_PORT: "${CLIP_UDP_PORT:-443}"
+      CLIP_TLS_LISTEN: ":8443"
+      CLIP_GRANT_TTL: "${CLIP_GRANT_TTL:-8760h}"
+      CLIP_MAX_DEVICES: "${CLIP_MAX_DEVICES:-100}"
+      CLIP_DATA_DIR: /data
+      CLIP_MASTER_FILE: /run/keys/master
+      CLIP_CERT_FILE: /run/keys/server.pem
+      CLIP_TLS_KEY_FILE: /run/keys/server.key
+      CLIP_MCP_ORIGIN: "${CLIP_MCP_ORIGIN:-}"
+      CLIP_MCP_CERT_FILE: /run/keys/mcp-fullchain.pem
+      CLIP_MCP_KEY_FILE: /run/keys/mcp.key
+      CLIP_FIRMWARE_DIR: /firmware
+    volumes:
+      - ./private/api:/run/keys:ro
+      - ./data:/data
+      - ./firmware:/firmware:ro

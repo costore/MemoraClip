@@ -1,0 +1,97 @@
+[
+  {
+    "version": "1.1.0",
+    "bytes": 820828,
+    "remaining": 129444,
+    "clip_gatt": [
+      1,
+      2,
+      3
+    ],
+    "signed_sha256": "33d3a88c47cead41e43ed553fb57dea16ad383b240b14c3c7c7e796be82da8c8",
+    "active_image_hash": "c052fd241ea30db185d2a1ae326426882ed774497f28263b71c20e0ea9ff3960",
+    "zip_sha256": "42d600797fd52b2947c81d5ca8f923c8b8ced37fda4f364c4d854c8eac377a11",
+    "network_sha256": "caaf0cea9a9a2ac4253cad8d3f2a43bc360c8bcbbfa3088200e61e56910701c4",
+    "profile": "production",
+    "installed_via_usb": true,
+    "app_static_ram_bytes": 439760,
+    "static_ram_free": 10800,
+    "zip_bytes": 987796
+  },
+  {
+    "version": "1.1.0",
+    "bytes": 824124,
+    "remaining": 126148,
+    "clip_gatt": [
+      1,
+      2,
+      3
+    ],
+    "signed_sha256": "fd6699412f65ccb985a6431eb77cd8783c7540a1b6e1349b40adec19f38c3a4b",
+    "active_image_hash": "1813211cbe24da878eb9793f19722e177bc9bbaf3af45213e6619393f2ec8615",
+    "zip_sha256": "011ae3da4bdd8314d345a5e796979355383c55197a2f82eaa7c4439fd0d1e26d",
+    "network_sha256": "5bf3aca2beacacc5900cc984a8cfeccdbc5206fb138451eed5aeca637ef37855",
+    "profile": "debug",
+    "installed_via_usb": false,
+    "app_static_ram_bytes": 440008,
+    "static_ram_free": 10552,
+    "zip_bytes": 991092
+  },
+  {
+    "version": "1.1.1",
+    "bytes": 820828,
+    "remaining": 129444,
+    "clip_gatt": [
+      1,
+      2,
+      3
+    ],
+    "signed_sha256": "b93663a1682f33e494198a18266552c1f6eeb68e16d5d6c006bc268f2d0b1389",
+    "active_image_hash": "04e6c21282559b0023f063a2e590f77656c3d21a5fd859ac20f27b401ff4a4e6",
+    "zip_sha256": "a2f5725df3dcb33652803812cbc4b57729aba1abeb713842b461622dd100e809",
+    "network_sha256": "6d2d6660dbeede23bdf00cf2fa075a9d6acdb70a42d49425c708e58f2678354e",
+    "profile": "production",
+    "installed_via_usb": false,
+    "app_static_ram_bytes": 439760,
+    "static_ram_free": 10800,
+    "zip_bytes": 987796
+  },
+  {
+    "version": "1.1.2",
+    "bytes": 821348,
+    "remaining": 128924,
+    "clip_gatt": [
+      1,
+      2,
+      3
+    ],
+    "signed_sha256": "821a0f82d425594626c04f9d700d54c6e555eae8bf75edb45531ab86561737d6",
+    "active_image_hash": "4d388d5e2dfd85930a95dfdb866486c1c6be3178bbf521d42d31419a3db51a41",
+    "zip_sha256": "e812770809e53da65468c1789d88bd6d2e7e5f0662e68318183f622d2f6762f8",
+    "network_sha256": "9a86d7078b0dda81410bc169e87a07e0c7b6dd4bed60189df2a92c6922f172fe",
+    "profile": "production",
+    "installed_via_usb": false,
+    "app_static_ram_bytes": 439792,
+    "static_ram_free": 10768,
+    "zip_bytes": 988316
+  },
+  {
+    "version": "1.1.2",
+    "bytes": 824644,
+    "remaining": 125628,
+    "clip_gatt": [
+      1,
+      2,
+      3
+    ],
+    "signed_sha256": "b2763daa94a7ffba16597787fe17625238e07d536f126cb2f5ed1890b8bc2d91",
+    "active_image_hash": "73028c360c4ad47ac1b631e1ef0ff7fecf0e027fd56ee6a0e72e8d6ca704376d",
+    "zip_sha256": "74c75f4c8a7b4bc0f27926b19dd41dce0925c4cda3f082d51cf7db5d3a42b075",
+    "network_sha256": "71f5d90611f68c35757a68fc8291e7503e3e7641128bfcd50bff4bc0517d74e1",
+    "profile": "debug",
+    "installed_via_usb": false,
+    "app_static_ram_bytes": 440040,
+    "static_ram_free": 10520,
+    "zip_bytes": 991612
+  }
+]

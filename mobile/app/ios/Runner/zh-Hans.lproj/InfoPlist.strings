@@ -1,0 +1,7 @@
+/* Privacy - Usage Descriptions */
+"NSCameraUsageDescription" = "使用相机扫描 ChatGPT 授权二维码或拍摄头像。二维码仅在本机识别。";
+"NSBluetoothAlwaysUsageDescription" = "用于连接和控制 Clip、配置 Wi-Fi 与授权，以及安装固件更新。";
+"NSBluetoothPeripheralUsageDescription" = "用于连接和控制 Clip、配置 Wi-Fi 与授权，以及安装固件更新。";
+"NSMicrophoneUsageDescription" = "用于在手机端直接录音并保存到本地文件。";
+"NSPhotoLibraryUsageDescription" = "用于为录音机选择仅在本机显示的主人头像，或选取 ChatGPT 授权二维码。";
+"NSLocalNetworkUsageDescription" = "仅在你选择连接局域网内的服务时使用。";

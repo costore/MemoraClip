@@ -1,0 +1,63 @@
+Memora Clip | existing Flutter Runner and real Clip | no physical iPhone
+Device Hub iOS 27. Red-screen times in Asia/Shanghai. Before the fix:
+17:25:24.593 UIKeyboard frame begin (0,572,402,302), end (0,874,402,302).
+17:25:24.636 RenderPadding.padding= (shifted_box.dart:158) value.isNonNegative assertion.
+17:25:31.816 InheritedElement.debugDeactivated (framework.dart:6268) _dependents.isEmpty assertion.
+Before patch the widget reproduction reported both assertions in order on _ClipCodeSheet.
+After patch the same keyboard inset sequence, expiry and cancel returned without exceptions.
+On the running app: connection test completed after ownership confirmation. Fresh BLE session,
+waited for 60 s expiry, input disabled, refresh shown, dismissed, returned to home.
+Cloud list contained 4 sessions. One had 2 parts. Card list correctly required firmware 1.4.
+Final home screen showed a connected 1.3.0 recorder. No image write permission.
+
+[flutter-sdk140-get.log | written 2026-12-22 09:27:51 UTC]
+Got dependencies!
+
+[flutter-app140-get.log | written 2026-12-22 09:28:27 UTC]
+Got dependencies!
+
+[flutter-sdk140-analyze.log | written 2026-12-22 09:28:04 UTC]
+No issues found! (ran in 3.5s)
+
+[ux6-analyze.log | written 2026-12-22 09:48:46 UTC]
+No issues found! (ran in 3.8s)
+
+[flutter-sdk140-test.log | written 2026-12-22 09:28:20 UTC]
+00:04 +99: All tests passed!
+
+[ux6-app-all.log | written 2026-12-22 09:49:10 UTC]
+00:11 +66: All tests passed!
+
+[ux6-api.log | written 2026-12-22 09:49:35 UTC]
+00:12 +19: All tests passed!
+
+[clip-ux6-green.log | written 2026-12-22 09:47:52 UTC]
+00:02 +6: All tests passed!
+
+[py140launcher.log | written 2026-12-22 09:54:36 UTC]
+287 passed, 82 subtests passed in 82.08s (0:01:22)
+
+[ios-release-memora-140-ux6.log | written 2026-12-22 10:05:36 UTC]
+✓ Built build/ios/iphoneos/Runner.app (92.0MB)
+
+[sim-memora-ux6.log | written 2026-12-22 09:56:05 UTC]
+[   +9 ms] ✓ Built build/ios/iphonesimulator/Runner.app
+
+[install-memora-ux6.txt | written 2026-12-22 09:56:47 UTC]
+PASS existing Runner cc.costore.memora.clip Memora Clip 1.0.1 1 377 installed files matched
+PASS cc.seeed.voice SenseCraft Voice old data container retained. DB/WAL hashes unchanged 6 recording DBs 3 device DBs 3
+PASS separate data container, prior Memora Clip DB/WAL count 2 no uninstall or erase
+
+[ux6-keyboard-check.log | written 2026-12-22 10:01:54 UTC]
+Runner keyboard diagnostics {'keyboardHide': 2, 'keyboardShow': 2, 'FlutterError': 0, 'focus': 0}
+Clip Simulator: Clip · v1.3.0 · MTU 513 · Verified
+6 BLE control GSTAT
+2 BLE control NAME
+4 BLE control NET
+3 BLE control OWN
+2 BLE control TIME
+83 BLE control UP
+4 BLE control VERSION
+4 Control notifications on
+Clip Simulator: Clip · v1.3.0 · MTU 513 · Verified
+No matching bridge events.

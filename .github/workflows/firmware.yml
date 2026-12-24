@@ -1,0 +1,87 @@
+name: firmware
+
+# Compilation check for the Clip application (Zephyr v4.3 / NCS v3.3.0).
+#
+# The toolchain and the NCS workspace come from .github/actions/setup-ncs
+# (Zephyr SDK 0.17.0 tarball + `west init/update`; the `nrfutil
+# toolchain-manager` subcommand was deprecated and removed, and the standalone
+# pc-nrfutil binary only ships dfu/keys/pkg/settings — no toolchain install).
+#
+# This repository is checked out at the workspace root and consumed as a Zephyr
+# module (ZEPHYR_EXTRA_MODULES) that provides the board; the NCS workspace
+# lives in ncs/ next to it. The board's Kconfig.sysbuild makes every build a
+# sysbuild (MCUboot + app core + ipc-radio) with no extra flags. The samples
+# and the test images are compiled by firmware-images.yml; the release build is
+# release.yml (tag-triggered).
+
+on:
+  push:
+    branches: [main, 'release/**']
+  pull_request:
+    branches: [main, 'release/**']
+  workflow_dispatch:
+
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build clip app (NCS v3.3.0)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout this module
+        uses: actions/checkout@v4
+
+      - name: Resolve version (for artifact name)
+        # Tag-style name (vX.Y.Z) from applications/clip/VERSION. Always present
+        # after checkout, so the name is available even when the build fails.
+        id: ver
+        run: |
+          v="applications/clip/VERSION"
+          MAJ=$(grep VERSION_MAJOR "$v" | awk '{print $3}')
+          MIN=$(grep VERSION_MINOR "$v" | awk '{print $3}')
+          PAT=$(grep PATCHLEVEL    "$v" | awk '{print $3}')
+          echo "version=$MAJ.$MIN.$PAT" >> "$GITHUB_OUTPUT"
+          echo "name=v$MAJ.$MIN.$PAT"   >> "$GITHUB_OUTPUT"
+          echo "Artifact name will be: v$MAJ.$MIN.$PAT"
+
+      - name: Set up NCS v3.3.0, the Zephyr SDK and the MCUboot patches
+        uses: ./.github/actions/setup-ncs
+
+      - name: Build debug + production
+        # ZEPHYR_EXTRA_MODULES must be an ENV var, not -D: Kconfig module
+        # discovery runs before CMake configure.
+        run: |
+          cd ncs
+          export ZEPHYR_EXTRA_MODULES="$GITHUB_WORKSPACE"
+          APP="$GITHUB_WORKSPACE/applications/clip"
+          west build -b clip/nrf5340/cpuapp "$APP" --build-dir build-clip --pristine=always
+          west build -b clip/nrf5340/cpuapp "$APP" --build-dir build-clip-prod --pristine=always \
+            -- -DSNIPPET_ROOT="$APP" -DSNIPPET=production
+
+      - name: Export artifacts (release naming)
+        # Same 8 files / naming as release.yml's output/ — matches output/<ver>/.
+        run: |
+          cd ncs
+          VER="${{ steps.ver.outputs.version }}"
+          OUT="$GITHUB_WORKSPACE/output/$VER"
+          mkdir -p "$OUT"
+          cp build-clip/merged.hex                       "$OUT/clip-$VER-debug-merged.hex"
+          cp build-clip/merged_CPUNET.hex                "$OUT/clip-$VER-debug-merged_CPUNET.hex"
+          cp build-clip/dfu_application.zip              "$OUT/clip-$VER-debug-ota.zip"
+          cp build-clip/clip/zephyr/zephyr.signed.bin    "$OUT/clip-$VER-debug-signed.bin"
+          cp build-clip-prod/merged.hex                  "$OUT/clip-$VER-production-merged.hex"
+          cp build-clip-prod/merged_CPUNET.hex           "$OUT/clip-$VER-production-merged_CPUNET.hex"
+          cp build-clip-prod/dfu_application.zip         "$OUT/clip-$VER-production-ota.zip"
+          cp build-clip-prod/clip/zephyr/zephyr.signed.bin "$OUT/clip-$VER-production-signed.bin"
+          echo "=== exported artifacts ($VER) ==="
+          ls -la "$OUT"
+
+      - name: Upload build artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.ver.outputs.name }}
+          path: output/${{ steps.ver.outputs.version }}/
+          if-no-files-found: ignore

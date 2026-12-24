@@ -1,0 +1,66 @@
+Build checks. Host and simulator verification cannot measure hardware upload speed.
+
+[Flutter SDK / flutter pub get | log last written 2026-12-22 01:24:05 UTC]
+Got dependencies!
+
+[Flutter SDK / flutter analyze | log last written 2026-12-22 01:24:17 UTC]
+No issues found! (ran in 2.6s)
+
+[Flutter SDK / flutter test including signed package | log last written 2026-12-22 01:24:34 UTC]
+00:04 +90: All tests passed!
+
+[Main application / flutter pub get | log last written 2026-12-22 02:53:34 UTC]
+Got dependencies!
+
+[Main application / flutter analyze | log last written 2026-12-22 02:53:50 UTC]
+No issues found! (ran in 4.9s)
+
+[Main application / flutter test including signed package | log last written 2026-12-22 02:54:09 UTC]
+00:08 +39: All tests passed!
+
+[Selected upload deployment tests, overlaps main suite | log last written 2026-12-22 02:54:25 UTC]
+00:07 +13: All tests passed!
+
+[iOS device / no codesign | log last written 2026-12-22 03:11:28 UTC]
+Building cc.seeed.voice for device (ios-release)...
+✓ Built build/ios/iphoneos/Runner.app (92.0MB)
+
+[iOS Simulator / debug | log last written 2026-12-22 03:03:19 UTC]
+[  +11 ms] ✓ Built build/ios/iphonesimulator/Runner.app
+
+[In-place install on the selected simulator | log last written 2026-12-22 03:05:37 UTC]
+Clip Test / cc.seeed.voice 1.0.1 (1) iPhoneSimulator
+Upgrade install verified, byte-identical files: 376
+nonempty simulator databases: 3 account, 3 device
+Isolated simulator DB metadata (relative names, file sizes and mtime) unchanged. No database content read.
+
+[Swift native SDK | log last written 2026-12-21 16:52:18 UTC]
+Executed 37 tests, with 0 failures (0 unexpected) in 0.014 (0.016) seconds
+Executed 37 tests, with 0 failures (0 unexpected) in 0.014 (0.018) seconds
+
+[Kotlin Android SDK / JVM, no Android SDK | log last written 2026-12-21 18:46:06 UTC]
+OK (37 tests)
+
+[Firmware offline Python selection | log last written 2026-12-21 17:49:40 UTC]
+============================== 70 passed in 5.99s ==============================
+
+[Python SDK | log last written 2026-12-21 16:53:07 UTC]
+204 passed in 18.79s
+
+[Simulator bridge, platform, launcher and simulated signed upgrade sequence | log last written 2026-12-22 03:06:46 UTC]
+42 passed in 61.84s (0:01:01)
+
+[Main App native channel tests, overlaps main suite | log last written 2026-12-22 01:24:34 UTC]
+00:01 +3: mcumgr signed transfer with verified
+00:02 +4: mcumgr signed transfer with version mismatch
+00:02 +5: mcumgr signed transfer with closed early
+00:03 +6: mcumgr signed transfer with native error
+00:04 +7: mcumgr signed transfer with native timeout
+00:04 +8: All tests passed!
+
+[Deployment, sample comparison and report tools | log last written 2026-12-22 03:00:22 UTC]
+Ran 23 tests in 0.066s
+OK
+
+[Documentation site | log last written 2026-12-22 03:14:45 UTC]
+build complete in 16.48s.

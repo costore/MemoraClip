@@ -1,0 +1,15 @@
+/build*/
+/.env
+/.env.*
+/private/
+/data/
+/firmware/*.bin
+/firmware/current.json
+*.pem
+*.key
+*.cer
+*.db
+*.sqlite*
+*.part
+*.log
+__pycache__/

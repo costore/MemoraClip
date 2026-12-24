@@ -1,0 +1,12 @@
+**
+!lib/opus/opus/**
+!server/CMakeLists.txt
+!server/THIRD_PARTY_NOTICES.txt
+!server/*/*.cc
+!server/*/*.h
+!server/deploy/package.sh
+!server/tests/test_wire.py
+!server/tests/test_renewal.py
+!server/tests/mcp_wire.py
+!server/deploy/tls_client.py
+!server/deploy/acme_proof.py

@@ -1,0 +1,501 @@
+#
+# Copyright (c) 2025 Seeed Technology Co., Ltd.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+source "Kconfig.zephyr"
+
+# Main application
+menuconfig CLIP
+	bool "Clip Application"
+	default y
+
+if CLIP
+
+config CLIP_REQUIRE_HUK
+	bool "Require a provisioned MEXT hardware key for device credentials"
+	default n
+	help
+	  Refuse provisioning without a hardware root on a production unit.
+	  This firmware never writes the OTP/KMU provisioning area.
+
+
+module = CLIP
+module-str = Clip Application
+source "subsys/logging/Kconfig.template.log_config"
+
+# =============================================================================
+# Configuration Defaults
+# =============================================================================
+
+config CLIP_NORMAL_BITRATE
+	int "Normal mode Opus bitrate (bps)"
+	default 32000
+
+config CLIP_NORMAL_COMPLEXITY
+	int "Normal mode Opus complexity (0-10)"
+	range 0 10
+	default 1
+
+config CLIP_ENHANCED_BITRATE
+	int "Enhanced mode Opus bitrate (bps)"
+	default 32000
+
+config CLIP_ENHANCED_COMPLEXITY
+	int "Enhanced mode Opus complexity (0-10)"
+	range 0 10
+	default 1
+
+config CLIP_DEFAULT_NOISE
+	int "Default noise suppression level (dB)"
+	default 12
+
+config CLIP_DEFAULT_DEREVERB
+	bool "Default dereverberation enabled"
+	default y
+
+config CLIP_AGC_MAX_GAIN
+	int "AGC maximum gain (dB)"
+	default 60
+
+config CLIP_AGC_TARGET
+	int "AGC target level"
+	default 30000
+
+config CLIP_AGC_INCREMENT
+	int "AGC max increase (dB/s)"
+	default 60
+
+config CLIP_AGC_DECREMENT
+	int "AGC max decrease (dB/s)"
+	default -100
+
+config CLIP_STORAGE_FULL_PERCENT
+	int "SD usage percent at which recording is refused (storage full)"
+	default 95
+	range 50 99
+	help
+	  Recording is refused and a "Storage Full" error is shown when SD card
+	  usage reaches this percentage (e.g. 95 = refuse at 95% full).
+
+config CLIP_LOG_FS_DEFAULT_ON
+	bool "Enable FS (SD card) log backend by default at boot"
+	default y if LOG_BACKEND_UART
+	help
+	  FS log default follows the UART log backend: debug builds (which keep
+	  UART logging) default FS log on (INF to /SD:/LOG); the production
+	  snippet disables UART logging, so FS log defaults off there. The FS
+	  log can still be toggled at runtime with AT+LOG=off|info|debug.
+	  Coupling to LOG_BACKEND_UART (rather than overriding this symbol from
+	  the production snippet) avoids broadcasting an app-only Kconfig symbol
+	  into the mcuboot sysbuild image, where it is undefined.
+
+config CLIP_DEFAULT_BRIGHTNESS
+	int "Default OLED brightness (0-255)"
+	default 32
+
+config CLIP_DISPLAY_STATUS_TIMEOUT_MS
+	int "Status bar display timeout (ms)"
+	default 10000
+
+config CLIP_DISPLAY_PAIRING_TIMEOUT_MS
+	int "Pairing guide display timeout (ms)"
+	default 60000
+
+config CLIP_SETTINGS_LOAD_TIMEOUT_MS
+	int "settings_load watchdog timeout (ms)"
+	default 3000
+
+config CLIP_SD_IDLE_DELAY_MS
+	int "SD card idle power-off delay (ms)"
+	default 45000
+
+config CLIP_WDT_TIMEOUT_S
+	int "Hardware watchdog timeout (s): a stuck device is reset after this"
+	default 60
+
+config CLIP_WDT_STALL_S
+	int "Seconds without progress of the main thread before the watchdog is left to expire"
+	default 120
+	range 45 600
+	help
+	  The main loop comes round at least this often when it is healthy. A
+	  longer time without a loop means it hangs in an event handler: the
+	  feeder stops and the watchdog resets the device CLIP_WDT_TIMEOUT_S
+	  later. Must leave room for a slow but legitimate handler (a recording
+	  stop on a busy card, a power-off).
+
+config CLIP_ADV_FAST_TIMEOUT_MS
+	int "BLE fast advertising timeout before dropping to slow (ms)"
+	default 30000
+
+config CLIP_WIFI_AP_CHANNEL
+	int "Default WiFi AP channel (5GHz: 36-165)"
+	default 36
+
+config CLIP_WIFI_AP_REG_DOMAIN
+	string "Default WiFi regulatory domain (2-letter country code)"
+	default "US"
+
+# =============================================================================
+# Hardware Configuration (crystal caps, low-battery boot gate)
+# =============================================================================
+
+config CLIP_HFXO_CAPVALUE
+	int "HFXO (32 MHz) crystal capacitance (raw XOSC32MCAPS.CAPVALUE)"
+	default 60
+	help
+	  Raw CAPVALUE register field for the 32 MHz crystal internal load caps.
+	  Set by clip_xo_cap_init() (SYS_INIT POST_KERNEL) — the HFXO DTS binding
+	  can't take a raw CAPVALUE (it derives from FICR), so we override here.
+	  Tune with the tests/clip "hfxo set" shell, then set here.
+
+config CLIP_LFXO_INTCAP
+	int "LFXO (32.768 kHz) internal capacitance (0=ext, 1=6pF, 2=7pF, 3=9pF)"
+	range 0 3
+	default 1
+	help
+	  INTCAP for the 32.768 kHz crystal (XOSC32KI.INTCAP). 0 = external caps,
+	  1 = 6 pF, 2 = 7 pF, 3 = 9 pF internal. Set by clip_xo_cap_init().
+
+# =============================================================================
+# Button Configuration
+# =============================================================================
+
+# =============================================================================
+# Haptic Motor Configuration
+# =============================================================================
+
+config CLIP_HAPTIC_MOTOR_ENABLED
+	bool "Enable haptic motor"
+	default n
+
+config CLIP_HAPTIC_MOTOR_GPIO_PIN
+	int "Haptic motor GPIO pin"
+	default 6
+
+# =============================================================================
+# AT Server Configuration
+# =============================================================================
+
+config CLIP_AT_SERVER_QUEUE_SIZE
+	int "AT command queue size"
+	default 10
+
+config CLIP_AT_SERVER_STACK_SIZE
+	int "AT server thread stack size"
+	default 4096
+
+config CLIP_AT_SERVER_PRIORITY
+	int "AT server thread priority"
+	default 7
+
+config CLIP_AT_MAX_CMD_LEN
+	int "Maximum AT command length"
+	default 256
+
+config CLIP_AT_MAX_RESPONSE_LEN
+	int "Maximum AT response length"
+	default 1024
+
+# =============================================================================
+# Audio Configuration
+# =============================================================================
+
+config CLIP_AUDIO_STACK_SIZE
+	int "Audio thread stack size"
+	default 32768
+
+config CLIP_AUDIO_THREAD_PRIORITY
+	int "Audio thread priority"
+	default 0
+
+config CLIP_AUDIO_ENABLED
+	bool "Enable audio recording"
+	default y
+
+config CLIP_AUDIO_DMIC_FLUSH_FRAMES
+	int "Number of DMIC frames to discard on start/resume"
+	range 0 20
+	default 4
+	help
+	  Number of 20ms DMIC frames to discard after mic power-on
+	  to eliminate pop/click from power-up transients.
+
+# =============================================================================
+# Storage Configuration
+# =============================================================================
+
+config CLIP_STORAGE_ENABLED
+	bool "Enable SD card storage"
+	default y
+
+config CLIP_STORAGE_MAX_SESSIONS
+	int "Maximum number of sessions to list"
+	default 100
+
+config CLIP_STORAGE_SESSIONS_PER_PAGE
+	int "Sessions per page for LIST command"
+	default 20
+
+config CLIP_STORAGE_MAX_CHUNKS
+	int "Maximum chunks per session"
+	default 9999
+
+config CLIP_STORAGE_CHUNK_SIZE
+	int "Storage chunk buffer size (bytes)"
+	default 4096
+
+config CLIP_STORAGE_FILES_PER_GROUP
+	int "Number of files per group subdirectory"
+	default 100
+	help
+	  Maximum number of audio files stored in each group subdirectory.
+	  When a session has many files, they are organized into
+	  subdirectories (0, 1, 2...) to maintain FAT filesystem performance.
+	  Group = (file_index - 1) / FILES_PER_GROUP.
+
+# =============================================================================
+# Audio Segment Configuration
+# =============================================================================
+
+config CLIP_AUDIO_SEGMENT_DURATION_SYNC
+	int "Audio segment duration during sync (seconds)"
+	range 10 600
+	default 60
+
+config CLIP_AUDIO_SEGMENT_DURATION_NO_SYNC
+	int "Audio segment duration without sync (seconds)"
+	range 20 3600
+	default 300
+
+# =============================================================================
+# Transfer Configuration
+# =============================================================================
+
+config CLIP_TRANSFER_STACK_SIZE
+	int "DTLS upload worker stack"
+	default 7168
+
+config CLIP_TRANSFER_THREAD_PRIORITY
+	int "DTLS upload worker priority"
+	default 7
+
+config CLIP_UPLOAD_PAYLOAD
+	int "Maximum Opus bytes per DTLS datagram"
+	default 1120
+	range 256 1120
+
+config CLIP_UPLOAD_WINDOW
+	int "Maximum unacknowledged datagrams"
+	default 16
+	range 1 32
+
+config CLIP_UPLOAD_INTERVAL_US
+	int "Initial datagram pacing interval (microseconds)"
+	default 200
+	range 0 100000
+
+# =============================================================================
+# WiFi Configuration
+# =============================================================================
+
+config CLIP_WIFI_IDLE_TIMEOUT_S
+	int "Wi-Fi auto-off: idle seconds before the Wi-Fi is switched off, 0 to disable"
+	default 300
+	range 0 3600
+	help
+	  On battery the Wi-Fi closes this many seconds after the last thing
+	  that used it (a command or a file frame over UDP, a client joining
+	  or leaving the access point), in AP mode and in STA mode alike,
+	  whether or not a station is associated. It stays up while the
+	  charger supplies the device. Below the battery floor that refuses
+	  AT+WIFI=on an open session closes after 30 s without a transfer.
+	  Set to 0 to disable auto-off.
+
+config CLIP_STA_RECORDING
+	bool "Allow recording while a STA session is up (experimental)"
+	default n
+	help
+	  Normally recording is refused while WiFi is active (AP or STA), like
+	  it always was. Enable to let a device that is joined to a router keep
+	  recording. The codec state needs ~50 KB of the system heap on top of
+	  the ~22 KB a STA session holds, so this also needs a bigger heap (or a
+	  smaller RTC queue / log buffer) — see CLIP_RTC_QUEUE_FRAMES,
+	  LOG_BUFFER_SIZE, HEAP_MEM_POOL_SIZE. A build without that headroom
+	  hung on the bench when recording started during a STA session.
+
+config CLIP_STA_WINDOW_S
+	int "Unattended sync: keep the STA link up this long after the last transfer (s)"
+	default 90
+	range 10 1200
+	help
+	  With AT+UDP=auto,1 the device joins the router by itself after a
+	  recording stops (and at boot) to let the sync server pull. Recording
+	  and WiFi are mutually exclusive, so the link is dropped again this many
+	  seconds after the last transfer.
+
+config CLIP_STA_PS_TIMEOUT_MS
+	int "STA power save: stay awake this long after a TX (ms), 0 = PS off"
+	default 600
+	range 0 10000
+	help
+	  In STA mode the station enables 802.11 power save once associated.
+	  A station that never sleeps starves BLE on 2.4 GHz. After every TX the
+	  station stays awake this long so replies and bulk transfers keep
+	  flowing. 0 disables power save (worst case for BLE).
+
+config CLIP_CHARGE_ERROR_RECOVERY
+	bool "Release the charger from a latched safety-timer error"
+	default y
+	help
+	  The NPM1300 latches a charger error (BCHGERRREASON) and stops
+	  charging until VBUS is cycled or its error-clear task is written.
+	  When VBUS is present, no charge phase is running, the battery is not
+	  full, the thermal gate has not switched the charger off, and the
+	  latched error is one of the two safety timers the datasheet documents
+	  (trickle timeout, 10 min; charge timeout, 7 h) with no other bit set,
+	  the battery poll writes the desired charging current, which the driver
+	  maps to ERR_CLR + CHGR_EN_SET. At most 3 attempts per VBUS session,
+	  30 s apart. The sensor error bits (NTC, VBAT, ...) have no documented
+	  trigger and are left latched for AT+BATT (chg_error, err_boot) to show.
+	  Set n only to observe a latched error without the firmware touching it.
+
+config CLIP_WIFI_MIN_BATTERY_PERCENT
+	int "Minimum battery level (%) to start the WiFi AP (0 = disabled)"
+	default 15
+	range 0 100
+	help
+	  AT+WIFI=on is refused while the displayed SoC is below this value and
+	  the device is discharging without USB power. Charging/VBUS bypasses the
+	  check (the charger feeds the system). Set 0 to disable the percent floor.
+
+config CLIP_WIFI_MIN_BATTERY_MV
+	int "Minimum battery voltage (mV) to start the WiFi AP (0 = disabled)"
+	default 3500
+	range 0 5000
+	help
+	  Additional voltage floor for starting WiFi. Catches a sagging cell even
+	  when the (rate-limited) displayed SoC has not caught up yet. Ignored
+	  while charging/VBUS is present, and when the measured voltage is 0
+	  (unknown). Set 0 to disable.
+
+config COEX_SEP_ANTENNAS
+	bool "WiFi and BLE use separate antennas"
+	default n
+
+config SR_PROTOCOL_BLE
+	bool "Short Range protocol is Bluetooth LE"
+	default y
+	help
+	  Tells the WiFi/BLE coexistence PTA that the short-range
+	  protocol is BLE, enabling proper radio arbitration.
+
+# =============================================================================
+# Battery / Fuel-Gauge Configuration
+# =============================================================================
+
+config CLIP_BATTERY_WIFI_LOAD_COMPENSATION
+	bool "Compensate fuel gauge for WiFi (nRF70) current the NPM1300 IBAT cannot see"
+	default y
+	help
+	  The nRF7002 main VDD (BUCKVBAT) is tied to VBAT upstream of the NPM1300,
+	  so its radio TX/RX/internal-buck current never flows through the PMIC's
+	  IBAT sense resistor. GAUGE_AVG_CURRENT therefore undercounts discharge
+	  (and over-counts charge while charging) whenever WiFi is on, so the fuel
+	  gauge SoC reads high. Fold a state-keyed WiFi-load estimate into the
+	  current fed to nrf_fuel_gauge_process() to cancel the blind spot, in both
+	  charge and discharge states. Disable only for an uncompensated baseline.
+
+config CLIP_BATTERY_WIFI_AP_LOAD_MA
+	int "Measured unseen nRF70 current with AP up, idle (mA)"
+	default 59
+	help
+	  nRF7002 current (mA) drawn from VBAT-direct while the WiFi AP is up
+	  but no file transfer is active (beaconing + radio standby). This is a
+	  REAL draw the NPM1300 IBAT cannot see, so it must be billed to the
+	  fuel gauge. Calibrate on the VBAT rail (upstream of the NPM1300):
+	  unseen = total - |IBAT| with the AP up.
+
+config CLIP_BATTERY_WIFI_TX_LOAD_MA
+	int "Measured unseen nRF70 current during active UDP transfer (mA)"
+	default 99
+	help
+	  nRF7002 current (mA) drawn from VBAT-direct while a WiFi UDP file
+	  transfer is active (AP up + transfer). Calibrate the same way as
+	  CLIP_BATTERY_WIFI_AP_LOAD_MA during an active transfer.
+
+config CLIP_BATTERY_IDLE_CURRENT_UA
+	int "Average battery current while idle, fed to the fuel gauge (uA)"
+	default 350
+	help
+	  At idle the PMIC's one-shot IBAT sample is taken while the CPU runs the
+	  60 s poll itself (mA-level draw, ~1.09 mA LSB) and integrating that
+	  single sample over the whole 60 s delta over-counts discharge (~3%/h
+	  phantom). Nordic's guidance for low-power periods is that the idle
+	  current is known ahead of time: when not charging/recording/
+	  transferring, this value is fed to nrf_fuel_gauge_process instead of
+	  the measurement (and passed to nrf_fuel_gauge_idle_set). Measured
+	  standby current at 3.7 V is ~350 uA (production build, BLE advertising
+	  and OLED wakeups active); re-calibrate if the profile changes.
+
+config CLIP_BATTERY_DISPLAY_MAX_STEP
+	int "Max displayed SoC change per poll (%)"
+	default 3
+	help
+	  Rate-limits the DISPLAYED state-of-charge toward the fuel-gauge value,
+	  DIRECTIONALLY, polled every 60 s: while charging the display only moves
+	  UP toward the gauge (catch up + track the charge); while discharging it
+	  only moves DOWN (track depletion). A normal charge/discharge changes by
+	  <= MAX_STEP per poll, so the display tracks it with ZERO lag. The gauge's
+	  voltage-reconciliation up-correction (the ~5-15% first-reboot jump after
+	  charge/discharge cycling) is therefore held while discharging (no upward
+	  creep on a discharging battery) and only corrected on the next charge.
+	  Set 0 to disable smoothing (display the raw gauge SoC directly). The
+	  displayed value is persisted across reboot so it resumes from the value
+	  shown before reboot (no cross-reboot lag accumulation).
+
+config CLIP_BATTERY_SHUTDOWN_ENABLE
+	bool "Automatic power-off at critical battery voltage"
+	default y
+	help
+	  Power off gracefully when the measured battery voltage stays at or
+	  below CLIP_BATTERY_SHUTDOWN_MV for CLIP_BATTERY_SHUTDOWN_CONFIRM_MS.
+	  This is voltage-based only: the displayed/raw SoC is never used to
+	  trigger it (SoC can be wrong, voltage cannot). Charging/VBUS always
+	  cancels the count, and a recovery above MV+100 also resets it.
+
+config CLIP_BATTERY_SHUTDOWN_MV
+	int "Critical battery shutdown voltage (mV)"
+	default 3100
+	range 2500 3600
+	depends on CLIP_BATTERY_SHUTDOWN_ENABLE
+	help
+	  Hard voltage floor for automatic power-off. 3100 mV leaves margin
+	  above the cell protection trip point while avoiding a long dwell at
+	  a deeply discharged voltage.
+
+config CLIP_BATTERY_SHUTDOWN_CONFIRM_MS
+	int "Continuous low-voltage time before shutdown (ms)"
+	default 120000
+	range 60000 1800000
+	depends on CLIP_BATTERY_SHUTDOWN_ENABLE
+	help
+	  How long the voltage must remain at/below CLIP_BATTERY_SHUTDOWN_MV
+	  before the shutdown request. Time-based, not poll-count-based, so
+	  extra AT+BATT/UI polls cannot shorten the confirmation window.
+	  120000 ms = 2 minutes; long enough for several 60 s polls, short
+	  enough not to dwell at ~3.1 V.
+
+# =============================================================================
+# Debug Configuration
+# =============================================================================
+
+config CLIP_DEBUG_STATS
+	bool "Enable periodic thread stack and heap usage logging"
+	default n
+	help
+	  Print thread stack usage and heap stats every 10 seconds.
+
+endif # CLIP

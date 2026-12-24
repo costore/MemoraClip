@@ -1,0 +1,73 @@
+Idle BLE reconnect test, UTC. No concurrent recording or transfer.
+Name selected by the operator, signed 1.1.0 verified from slot 0 on each round.
+Command round trips, integer milliseconds on the same monotonic host clock.
+Start UTC             VERSION GSTAT PAIR? BATT UP? UP=M NET?
+2026-12-22T02:56:46Z      61   59   59   60   61   59   58
+2026-12-22T02:56:50Z      60   60   59   61   60   60   57
+2026-12-22T02:56:54Z      59   60   59   61   60   60   57
+2026-12-22T02:56:58Z      61   59   59   60   61   59   57
+2026-12-22T02:57:01Z      59   63   68   51   58   60   57
+5 of 5 reconnects. 35 replies. Median 60 ms, range 51-68 ms, nearest-rank p95 63 ms.
+
+[Read-only check after test account maintenance | log last written 2026-12-22 02:56:08 UTC]
+connected MTU 513 Clip characteristics [2, 3]
+AT+VERSION 1.1.0
+AT+VERSION ms=61 {}
+AT+GSTAT ms=59 {'state': 'IDLE', 'recording': False, 'battery': 100, 'charging': False, 'temp': 30, 'voltage': 4243}
+AT+PAIR? ms=59 {'paired': True}
+AT+BATT ms=60 {'battery': 100, 'charging': False, 'voltage': 4243, 'temp': 30, 'vbus': True, 'chg_error': 0, 'thermal_off': False}
+AT+UP? ms=61 {'provisioned': True, 'wifi': False, 'joined': True, 'verified': True, 'authorized': True, 'active': False, 'phase': 'complete', 'reason': '', 'auto': False, 'queued': 0, 'count': 0, 'persisted': False, 'protection': 'software', 'live': False}
+AT+UP=M ms=60 {'join_ms': 13532, 'handshake_ms': 117, 'first_ms': 0, 'last_ms': 0, 'stable_ms': 0, 'elapsed_ms': 0, 'read_ms': 0, 'hash_ms': 0, 'send_ms': 0, 'new_bytes': 0, 'rtt_us': 0, 'sent': 0, 'retransmits': 0, 'crypto_peak': 4344, 'stack_free': 3508, 'payload': 1120, 'window': 16}
+AT+NET? ms=57 {'profile_count': 1}
+Active application slot 0 verified c052fd241ea30db185d2a1ae326426882ed774497f28263b71c20e0ea9ff3960 pending=false
+PASS signed version, BLE control, service discovery and active digest
+Keycloak S256 code, callback, issuer, state, scope: PASS
+PASS HTTPS grant matches Clip, active with no pending grant
+issued 2026-12-21T16:30:32+00:00
+last_verified 2026-12-21T16:33:27+00:00
+expires 2026-12-28T16:30:32+00:00
+Durable recording receipts in this scope: none
+
+[Persisted grant / HTTPS comparison on a running device, no reboot in this test | log last written 2026-12-22 02:59:36 UTC]
+PASS stored binding matches active HTTPS grant. No new DTLS handshake inferred.
+issued 2026-12-21T16:30:32+00:00
+last_verified 2026-12-21T16:33:27+00:00
+expires 2026-12-28T16:30:32+00:00
+
+[Idle Clip, signed image, disabled legacy commands and cached scan without starting the radio | log last written 2026-12-22 03:04:54 UTC]
+connected MTU 513 Clip characteristics [2, 3]
+AT+VERSION 1.1.0
+Active application slot 0 verified c052fd241ea30db185d2a1ae326426882ed774497f28263b71c20e0ea9ff3960 pending=false
+PASS signed version, BLE control, service discovery and active digest
+PASS station-only status, no network credentials, USB maintenance off
+PASS AT+UDP? Plain UDP unsupported
+PASS AT+DOWNLOAD Download unsupported
+Cached scan only, no association inferred: age_s=39321 total=10 matches=1
+Saved network candidate {'band': '2.4', 'channel': 1, 'rssi_dbm': -63, 'wpa2': True}
+
+[Isolated test Keycloak, public HTTPS, iOS simulator Runner]
+sim-final-3-live.err
+Clip Simulator: Clip · v1.1.0 · MTU 513 · Verified
+Clip Simulator OAuth outcome: login_cancelled
+Clip Simulator OAuth outcome: OAuth and Keychain verified
+sim-final-4-live.err
+Clip Simulator: Clip · v1.1.0 · MTU 513 · Verified
+Clip Simulator OAuth outcome: login_cancelled
+Clip Simulator OAuth outcome: OAuth and Keychain verified
+
+[Observed in Device Hub, Clip Test — iOS 27.0, UTC]
+02:43:29  Sign-in succeeded. The original Runner reconnected to Clip.
+02:50:11  Direct upload diagnostics showed join 13532 ms, handshake 117 ms.
+02:53:35  The phone login expired independently of the active grant.
+03:10:40  In-place upgrade. After a cancelled sign-in, the new login succeeded and reconnected to Clip, 100%.
+03:10:45  Direct upload: Wi-Fi off after success. Last DTLS identity verified. Grant confirmed, no receipt. Profiles 1/5.
+03:10:50  Join 13532 ms, handshake 117 ms, payload 1120 B, window 16, TLS allocator high 4344 B, thread stack free 3508 B.
+03:10:56  Pending 0, automatic upload off. No microphone or firmware write.
+
+[Simulator to physical Clip, command names and counts at sampling time]
+GSTAT=7 NAME=2 NET=2 TIME=2 UP=58 VERSION=5
+Control notification subscriptions=5. No advertised file characteristic, no RF capture.
+
+[Test container log check after test credential replacement, 30-minute observation | log last written 2026-12-22 02:56:36 UTC]
+keycloak log lines 0 sensitive-pattern count 0
+clipd log lines 0 sensitive-pattern count 0

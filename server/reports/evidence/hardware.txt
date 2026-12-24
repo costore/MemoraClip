@@ -1,0 +1,88 @@
+Physical Clip | 1.1.0 production | 2026-12-22 | UTC times unless noted
+Scope: two user-confirmed non-private samples. No audio data in this evidence.
+The sessions use UTC 14-digit names. Their Shanghai local times were 11:41:51 and 11:42:24.
+Simulator = existing cc.seeed.voice Runner in Clip Test iOS 27, Mac radio bridge. No physical iPhone.
+
+[Firmware approval cancellation | no installation]
+PASS firmware approval requested and cancelled, both responses empty
+PASS identical image state, no code submitted, zero SMP writes or reset requests
+
+[Before the second profile | real STA scans, no connection or audio]
+Active scan scan_ms=7666, no association inferred: age_s=0 total=7 matches=0 5GHz_WPA2=5
+PASS post-scan BLE control ms=77 same binding and queue, station offline
+Active scan scan_ms=7645, no association inferred: age_s=0 total=7 matches=0 5GHz_WPA2=3
+PASS post-scan BLE control ms=76 same binding and queue, station offline
+Active scan scan_ms=7915, no association inferred: age_s=0 total=8 matches=0 5GHz_WPA2=3
+PASS post-scan BLE control ms=73 same binding and queue, station offline
+Active scan scan_ms=7630, no association inferred: age_s=0 total=7 matches=0 5GHz_WPA2=5
+PASS post-scan BLE control ms=76 same binding and queue, station offline
+Active scan scan_ms=7862, no association inferred: age_s=0 total=7 matches=0 5GHz_WPA2=3
+PASS post-scan BLE control ms=76 same binding and queue, station offline
+
+[Second saved profile | UI observations and BLE readback]
+03:31:35  Runner: 2/5 saved. Selected the second profile.
+03:32:26  Association with no DHCP address. Retried without changing the credential.
+03:33:00  Runner marked the second profile as the last successful join.
+AT+NET? ms=57 {'profile_count': 2}
+Cached scan only, no association inferred: age_s=323 total=7 matches=1 5GHz_WPA2=5
+Saved network candidate {'band': '5', 'channel': 161, 'rssi_dbm': -44, 'wpa2': True}
+Radio band above is scan data. This firmware does not expose the association band.
+03:33:38  Selected join_ms=16535. Old server handshake time excluded from this Wi-Fi-only test.
+03:36:24  OAuth and Keychain verified via ASWebAuthenticationSession. Test browser session sharing selected.
+03:38:31  First connection test paused. Found one manual job, no receipt. It was not submitted.
+03:39:41  Retried the permission check without any recording request from the App.
+03:40:36  Confirmed by HTTPS last_verified. Join including failover 56019 ms, handshake 51 ms.
+03:41:23  Runner: user-approved automatic switch read back on. One earlier manual job, zero receipts.
+03:41:36  Simulator process stopped. Temporary status probes read no audio and issue no upload command.
+
+[Physical button recordings and autonomous upload]
+03:41:53  AT+GSTAT ms=58 {'state': 'RECORDING', 'recording': True, 'battery': 100, 'charging': False, 'temp': 28, 'voltage': 4233}
+Initial empty-queue observer stopped because recording had already started.
+03:42:17  AT+GSTAT ms=60 {'state': 'WIFI_SYNC', 'recording': False, 'battery': 100, 'charging': False, 'temp': 29, 'voltage': 4194}
+AT+UP? ms=61 {'provisioned': True, 'wifi': False, 'joined': False, 'verified': False, 'authorized': False, 'active': True, 'phase': 'joining', 'reason': '', 'auto': True, 'queued': 2, 'count': 2, 'persisted': False, 'protection': 'software', 'live': False}
+READY: BLE released. One confirmed manual job remains isolated. HTTPS only. 2026-12-22T03:42:20.534253+00:00
+New durable receipt 2026-12-22T03:43:33.074742+00:00
+The single-session observer stopped when 3 total jobs were observed instead of 2.
+The user confirmed both new clips as test samples. Both were matched individually.
+03:44:20  Runner reconnected via existing test browser session, no new password entry.
+03:45:00  Runner displayed two stored jobs, one manual job, and the automatic switch off.
+
+[Post-test device and authenticated HTTPS results]
+AT+VERSION 1.1.0
+Active application slot 0 verified c052fd241ea30db185d2a1ae326426882ed774497f28263b71c20e0ea9ff3960 pending=false
+AT+GSTAT ms=61 {'state': 'IDLE', 'recording': False, 'battery': 100, 'charging': False, 'temp': 29, 'voltage': 4233}
+AT+UP? ms=60 {'provisioned': True, 'wifi': False, 'joined': True, 'verified': True, 'authorized': True, 'active': False, 'phase': 'complete', 'reason': '', 'auto': False, 'queued': 1, 'count': 3, 'persisted': True, 'protection': 'software', 'live': False, 'profile': 1, 'failures': ['', '', '', '', '']}
+AT+UP=M ms=89 {'join_ms': 58757, 'handshake_ms': 48, 'first_ms': 156, 'last_ms': 85, 'stable_ms': 98, 'elapsed_ms': 317, 'read_ms': 46, 'hash_ms': 6, 'send_ms': 54, 'new_bytes': 8942, 'rtt_us': 8942, 'sent': 8, 'retransmits': 0, 'crypto_peak': 4344, 'stack_free': 3508, 'payload': 1120, 'window': 16}
+AT+UP? ms=59 {'provisioned': True, 'wifi': False, 'joined': True, 'verified': True, 'authorized': True, 'active': False, 'phase': 'complete', 'reason': '', 'auto': False, 'queued': 1, 'count': 3, 'persisted': True, 'protection': 'software', 'live': False, 'profile': 1, 'failures': ['', '', '', '', '']}
+last_verified 2026-12-22T03:43:32+00:00
+expires 2026-12-28T16:30:32+00:00
+Start clock sample-B durable 2026-12-22T03:43:33+00:00 audio_bytes 8942 has_bookmark True
+Start clock sample-A durable 2026-12-22T03:43:32+00:00 audio_bytes 26560 has_bookmark True
+One DTLS association. The later job timer starts after the preceding job.
+Latest only: 0.729959 Mbps stable and 0.225666 Mbps per recording. No valid full-batch rate.
+
+[USB read-only source, HTTPS receipts and independent claude_host on-disk hashes]
+PASS Clip USB 2886:0069 mount verified ST_RDONLY and WritableVolume=false
+PASS requested test 1 automatic and confirmed, 26560 audio bytes
+PASS requested test 2 automatic and confirmed, 8942 audio bytes
+Checked 2026-12-22T04:00:15.828664+00:00
+PASS server on-disk hashes match HTTPS for sample-A
+PASS sample-A 26560 audio bytes, local vs HTTPS
+MATCH session.json 173 a685c972a7ab9d229b55b72baf6445a729167e8afaff62eaef30b51979ab8ab7
+MATCH 0001.opus 26560 e02c4e9b8ea39e7693fb3651519dbe557d5cc3847c71d5a57ecff48408a2b1cc
+MATCH marks.bin 6 0f11ba859dd7a0f65840e034ba63b02f39c5f4ec65fe25b64ab26b217a797f13
+PASS server on-disk hashes match HTTPS for sample-B
+PASS sample-B 8942 audio bytes, local vs HTTPS
+MATCH session.json 172 34a431263485671a4be91a8ea300122ea077c0b76b2d835d3acbcf3497e57498
+MATCH 0001.opus 8942 f323894f2e91da465183fd0530bb44d7431d1cbc3d4fe1883ec56e645d1dec01
+MATCH marks.bin 10 377b60893e803ce89b2d2be998b03cbae87c2b21a58eea4ef7182e162dca4d14
+PASS all lengths and hashes, combined audio bytes: 35502
+
+[After read-only comparison | 04:39-04:40 UTC]
+PASS safe unmount
+PASS safe eject
+PASS USB off after eject
+AT+GSTAT ms=60 {'state': 'IDLE', 'recording': False, 'battery': 100, 'charging': False, 'temp': 26, 'voltage': 4233}
+AT+BATT ms=60 {'battery': 100, 'charging': False, 'voltage': 4233, 'temp': 26, 'vbus': True, 'chg_error': 0, 'thermal_off': False}
+PASS signed version, BLE control, service discovery and active digest
+PASS HTTPS grant matches Clip, active with no pending grant

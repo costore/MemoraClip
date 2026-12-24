@@ -1,0 +1,106 @@
+
+[Public DTLS, C client, synthetic recording | log last written 2026-12-21 18:26:30 UTC]
+Keycloak S256 code, callback, issuer, state, scope: PASS
+receipt verified: wan bytes=1049600 sha256=9866601299ee8f691a36452d78e3d9eb50239dab950f9f9128c633d19fc4a624,4ada342b92ea7e54d39a666f645143f4fdb6517b7125d15d2ac2e83f1d0c4490 resumed=299008
+duplicate receipt idempotent: PASS
+test binding revoked: PASS
+
+[Cloud self-test with service restart, synthetic recording | log last written 2026-12-21 18:47:57 UTC]
+Keycloak S256 code, callback, issuer, state, scope: PASS
+isolated receiver restarted after partial session: PASS
+receipt verified: remote bytes=1049600 sha256=9866601299ee8f691a36452d78e3d9eb50239dab950f9f9128c633d19fc4a624,4ada342b92ea7e54d39a666f645143f4fdb6517b7125d15d2ac2e83f1d0c4490 resumed=299008
+duplicate receipt idempotent: PASS
+test binding revoked: PASS
+
+[1.1.2 firmware queue after host wake, real HTTPS and DTLS, simulated hardware | log last written 2026-12-22 01:40:06 UTC]
+offline: PASS
+isolation: PASS
+Keycloak S256 code, callback, issuer, state, scope: PASS
+prepare: PASS
+swap: PASS
+mount: PASS
+preempt: PASS
+battery: PASS
+powercut: PASS
+reboot resumed, new audio bytes 677760/1049600
+auto: PASS
+receipt-loss: PASS
+repeat: PASS
+REC layout, length and SHA-256 verified for all 8 files
+two isolated sessions, four Opus segments and two bookmarks verified
+revoked credential refused (server_identity)
+revoked: PASS
+originals unchanged, temporary grant revoked
+
+[1.1.0 snapshot on host, real HTTPS and DTLS, simulated hardware | log last written 2026-12-21 19:00:00 UTC]
+Verified 1.1.0 snapshot for host queue test
+offline: PASS
+isolation: PASS
+Keycloak S256 code, callback, issuer, state, scope: PASS
+prepare: PASS
+swap: PASS
+mount: PASS
+preempt: PASS
+battery: PASS
+powercut: PASS
+reboot resumed, new audio bytes 677760/1049600
+auto: PASS
+receipt-loss: PASS
+repeat: PASS
+REC layout, length and SHA-256 verified for all 8 files
+two isolated sessions, four Opus segments and two bookmarks verified
+revoked credential refused (server_identity)
+revoked: PASS
+originals unchanged, temporary grant revoked
+
+[Flutter host integration with synthetic device | log last written 2026-12-22 03:11:59 UTC]
+Verified OAuth S256, 22 fragments, resumed 740480 new audio bytes, 2 Opus hashes, bookmarks and one durable receipt.
+Flutter receipt page verified. Temporary test grant revoked.
+00:05 +1: All tests passed!
+
+[Host configuration, OTA, storage and offline queue | log last written 2026-12-21 17:49:59 UTC]
+PASS profiles (0/1/5/6), priority, migration, staging, interruption, grant checks
+BLE OTA gate: locked, expiry, PIN, backoff, epoch, single reset PASS
+PASS PSA sealed storage, migration, restart, fault injection, corruption and HUK requirement
+offline: PASS
+isolation: PASS
+
+[Go with race detector and actual Mbed TLS client | log last written 2026-12-21 18:25:23 UTC]
+--- PASS: TestVerifier (0.24s)
+--- PASS: TestManagementBoundary (0.07s)
+ok  	clip.local/dtls_server/internal/control	2.040s
+--- PASS: TestCClientDatagrams (1.62s)
+--- PASS: TestCClientResume (0.69s)
+--- PASS: TestCClientSparseResume (0.41s)
+--- PASS: TestCClientClosesAssociation (9.79s)
+listen_test.go:65: handshake_ms=4 allocator_peak=12991 link_struct=992
+--- PASS: TestMbedTLS (0.27s)
+--- PASS: TestResumeReorderDuplicateAndLostFinalAck (0.15s)
+--- PASS: TestBadDigestAndCrashBetweenRenameAndReceipt (0.07s)
+--- PASS: TestGrantRotationRevocationExpiry (0.05s)
+--- PASS: TestRejectMalformedAndMismatched (0.02s)
+--- PASS: TestPendingRefreshDoesNotMixAccountsAndCannotUndoRevoke (0.05s)
+--- PASS: TestDelayedBeginCannotReplaceAnotherFile (0.06s)
+--- PASS: TestDamagedCommittedFileIsNotCreditedAgain (0.06s)
+--- PASS: TestTruncatedBookmarkCannotComplete (0.11s)
+--- PASS: TestFinishRequiresExactStoredManifest (0.77s)
+--- PASS: TestFinishRechecksAuthorization (0.28s)
+wire_test.go:132: protected application records client=188 server=24 maxUDP=1189 invalid=0 tailRetries=1 finishRequests=2 receipts=1
+--- PASS: TestCClientWireAndLostReceipt (0.55s)
+wire_test.go:147: wrong PSK rejected, no application data or plaintext fallback
+--- PASS: TestCClientWrongPSKNoApplicationData (12.08s)
+--- PASS: FuzzParse (0.00s)
+ok  	clip.local/dtls_server/internal/ingest	29.204s
+
+[Deployment, subsequent endpoint verification | log last written 2026-12-22 03:11:39 UTC]
+Deployment directory, Compose project and requested TCP/UDP binds verified
+HTTPS, exact issuer/endpoints, PKCE S256 and protected API verified
+
+[Release file on the test server and receiver restarts | log last written 2026-12-21 18:27:10 UTC]
+fdc73c7e83c471c3248736439098f2c0dc3b061f7ae91bbbe340a8f03f363244  releases/fdc73c7e83c471c3-5e4c60c85915/clipd
+running 0 clip-dtls-test:fdc73c7e83c471c3
+
+[After controlled restart, automatic restart count, started UTC and synthetic client | log last written 2026-12-21 18:53:23 UTC]
+/clip-dtls-test-clipd-1 running 0 2026-12-21T18:47:56.01025358Z
+/clip-dtls-test-keycloak-1 running 0 2026-12-21T16:23:08.951386732Z
+78f8a73749251cacf04c484f856d8a08dcebafae2a09a732201e99cd7098717a  bench/out/dtls-sample

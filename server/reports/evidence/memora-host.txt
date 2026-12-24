@@ -1,0 +1,104 @@
+Host tests, no physical radio or personal audio. Status listing verified with isolated storage.
+
+[archive-140-test.log | written 2026-12-22 09:35:23 UTC]
+PASS profiles (0/1/5/6), priority, migration, staging, interruption, grant checks
+BLE OTA gate: locked, expiry, PIN, backoff, epoch, single reset PASS
+
+[archive-140-storage.log | written 2026-12-22 09:35:39 UTC]
+PASS PSA sealed storage, migration, restart, fault injection, corruption and HUK requirement
+
+[catalog-140-final.log | written 2026-12-22 10:03:47 UTC]
+PASS read-only catalog, 245 shuffled sessions, exclusive pages, SD errors, preemption, unfinished and partially released recordings
+
+[memora-140-queue-wan-live.log | written 2026-12-22 10:04:53 UTC]
+live: opt-in, owner expiry, rotation, offline backoff, pause, priority, OTA gate PASS
+bounded catalog: fresh owner, exclusive cursor, no audio, busy and SD failure PASS
+offline: PASS
+isolation: PASS
+Keycloak S256 code, callback, issuer, state, scope: PASS
+PASS 4 live bursts + 17-frame tail, untouched archive until local close
+stream: PASS
+Keycloak S256 code, callback, issuer, state, scope: PASS
+prepare: PASS
+swap: PASS
+mount: PASS
+preempt: PASS
+battery: PASS
+powercut: PASS
+reboot resumed, new audio bytes 677760/1049600
+cleanup-fail: PASS
+cleanup-changed: PASS
+cleanup-changed: PASS
+cleanup-cut: PASS
+cleanup-resume: PASS
+PASS SD release after durable receipt, swapped card, byte conflict, partial unlink, recovery and exact paths
+receipt-loss: PASS
+repeat: PASS
+REC layout, length and SHA-256 verified for all 8 files
+two isolated sessions, four Opus segments and two bookmarks verified
+manual-cleanup: PASS
+revoked credential refused (server_identity)
+PASS new manual recording without bookmarks released after verified storage
+revoked: PASS
+protected originals unchanged, temporary grant revoked
+
+[memora-140-host-go.log | written 2026-12-22 10:04:34 UTC]
+--- PASS: TestMaxDeviceSetting (0.00s)
+ok  	clip.local/dtls_server/cmd/clipd	1.706s
+--- PASS: TestVerifier (0.22s)
+--- PASS: TestManagementBoundary (0.08s)
+--- PASS: TestNoLoginManagedInstall (0.02s)
+ok  	clip.local/dtls_server/internal/control	2.476s
+--- PASS: TestCClientDatagrams (2.06s)
+--- PASS: TestCClientResume (0.71s)
+--- PASS: TestCClientSparseResume (0.47s)
+--- PASS: TestCClientClosesAssociation (10.11s)
+--- PASS: TestDefaultDeviceLimit (1.26s)
+--- PASS: TestDeviceLimitExpiryAndReduction (0.06s)
+--- PASS: TestConcurrentDeviceLimit (0.10s)
+--- PASS: TestMbedTLS (0.68s)
+--- PASS: TestLiveGrantAndSeparation (0.06s)
+--- PASS: TestLiveSelectiveRepairBeforeStop (0.04s)
+--- PASS: TestLiveStrictWire (0.00s)
+--- PASS: TestLiveExpiryRotationAndConcurrentRevoke (0.07s)
+--- PASS: TestLiveWire (8.94s)
+--- PASS: TestLiveWire/normal (4.03s)
+--- PASS: TestLiveWire/loss (4.54s)
+--- PASS: TestResumeReorderDuplicateAndLostFinalAck (0.16s)
+--- PASS: TestBadDigestAndCrashBetweenRenameAndReceipt (0.08s)
+--- PASS: TestGrantRotationRevocationExpiry (0.06s)
+--- PASS: TestRejectMalformedAndMismatched (0.02s)
+--- PASS: TestPendingRefreshDoesNotMixAccountsAndCannotUndoRevoke (0.05s)
+--- PASS: TestDelayedBeginCannotReplaceAnotherFile (0.07s)
+--- PASS: TestDamagedCommittedFileIsNotCreditedAgain (0.07s)
+--- PASS: TestTruncatedBookmarkCannotComplete (0.11s)
+--- PASS: TestFinishRequiresExactStoredManifest (0.71s)
+--- PASS: TestFinishRequiresExactStoredManifest/extra_audio (0.14s)
+--- PASS: TestFinishRequiresExactStoredManifest/undeclared_partial (0.11s)
+--- PASS: TestFinishRequiresExactStoredManifest/truncated_audio (0.10s)
+--- PASS: TestFinishRequiresExactStoredManifest/changed_audio (0.12s)
+--- PASS: TestFinishRequiresExactStoredManifest/changed_metadata (0.12s)
+--- PASS: TestFinishRequiresExactStoredManifest/changed_marks (0.11s)
+--- PASS: TestFinishRechecksAuthorization (0.26s)
+--- PASS: TestFinishRechecksAuthorization/expired (0.09s)
+--- PASS: TestFinishRechecksAuthorization/rotated (0.09s)
+--- PASS: TestFinishRechecksAuthorization/revoked (0.09s)
+--- PASS: TestCClientWireAndLostReceipt (0.55s)
+--- PASS: TestCClientWrongPSKNoApplicationData (12.10s)
+--- PASS: FuzzParse (0.00s)
+--- PASS: FuzzParse/seed#0 (0.00s)
+ok  	clip.local/dtls_server/internal/ingest	41.248s
+
+[status-server-memora-140.log | written 2026-12-22 09:39:17 UTC]
+.env:RELEASE=8ac79ce7357532bf
+.env:CLIP_UDP_PORT=443
+.env:CLIP_HTTPS_PORT=443
+.env:CLIP_MAX_DEVICES=100
+previous.env:RELEASE=4eb5349cabb7b379
+previous.env:CLIP_UDP_PORT=443
+previous.env:CLIP_HTTPS_PORT=443
+true clip-dtls-test:8ac79ce7357532bf
+CLIP_MAX_DEVICES=100
+CLIP_GRANT_TTL=168h
+CLIP_UDP_PORT=443
+controller list mode 600

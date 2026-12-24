@@ -1,0 +1,456 @@
+/* Seeed's green stands in for the theme's default blue: links, the active
+   nav item, the "brand" button and the hero title gradient. #43801a keeps a
+   4.8:1 contrast on white. */
+:root {
+  --vp-c-brand-1: #43801a;
+  --vp-c-brand-2: #4a8f1c;
+  --vp-c-brand-3: #5aa326;
+  --vp-c-brand-soft: rgba(84, 143, 28, 0.14);
+}
+
+.dark {
+  --vp-c-brand-1: #8fd14f;
+  --vp-c-brand-2: #a0e060;
+  --vp-c-brand-3: #b4ec7a;
+  --vp-c-brand-soft: rgba(143, 209, 79, 0.16);
+}
+
+/* Wide reference pages: long command tables and JSON examples read better
+   with a little more room than the default 688 px prose column. */
+:root {
+  --vp-layout-max-width: 1440px;
+}
+
+.VPDoc.has-aside .content-container {
+  max-width: 800px !important;
+}
+
+@media (min-width: 1280px) {
+  .VPDoc.has-aside .content-container {
+    max-width: 860px !important;
+  }
+}
+
+.vp-doc table {
+  font-size: 14px;
+}
+
+.vp-doc th,
+.vp-doc td {
+  white-space: normal;
+}
+
+.vp-doc [id] {
+  scroll-margin-top: 80px;
+}
+
+/* Phones: the default theme lets a table scroll sideways inside its block. A
+   long identifier in a cell (a Kconfig symbol, a thread priority) could not
+   wrap and pushed the other columns off the screen — in a cell it wraps. */
+@media (max-width: 860px) {
+  .vp-doc th,
+  .vp-doc td {
+    padding: 8px 10px;
+  }
+
+  .vp-doc th code,
+  .vp-doc td code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ----------------------------------------------------------------------- */
+/* Archived copy of a release (theme/ArchiveBanner.vue)                    */
+/* ----------------------------------------------------------------------- */
+
+/* config.mts gives every page of an archived copy this class; the default
+   theme offsets the navigation, the sidebar and the page content by
+   --vp-layout-top-height, which is the banner's height. */
+.Layout.has-banner {
+  --vp-layout-top-height: 40px;
+}
+
+.Layout.has-banner .vp-doc [id] {
+  scroll-margin-top: 120px;
+}
+
+/* The default theme leaves this one at the navigation bar's height. */
+@media (min-width: 960px) {
+  .Layout .VPLocalNav {
+    top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px));
+  }
+}
+
+/* Footer: the licence, then where to buy and where to ask. */
+.VPFooter .message a {
+  color: var(--vp-c-text-1);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.25s;
+}
+
+.VPFooter .message a:hover {
+  color: var(--vp-c-brand-1);
+}
+
+/* ----------------------------------------------------------------------- */
+/* Pictures                                                                */
+/* ----------------------------------------------------------------------- */
+
+/* Figures with a caption:
+   <figure><img src="..." alt="..."><figcaption>...</figcaption></figure> */
+.vp-doc figure {
+  margin: 24px 0;
+  text-align: center;
+}
+
+.vp-doc figure img {
+  margin: 0 auto;
+}
+
+.vp-doc figcaption {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--vp-c-text-2);
+}
+
+/* Phone screenshots side by side:
+   <div class="shot-row"><img src="..." alt="..."> ... </div> */
+.shot-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.shot-row img {
+  width: 228px;
+  max-width: 100%;
+  height: auto;
+  border-radius: 16px;
+  border: 1px solid var(--vp-c-divider);
+  box-shadow: var(--vp-shadow-3);
+}
+
+/* A photo on a white or transparent background gets a soft card. */
+.vp-doc img.frame {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg-soft);
+}
+
+/* Click a picture to open it in the viewer (theme/ImageViewer.vue): wheel,
+   buttons, double-click and pinch zoom it, a drag moves it. An image that is
+   itself a link, or that carries class="no-zoom", stays as it is. */
+.vp-doc img.zoomable {
+  cursor: zoom-in;
+  transition: filter 0.15s ease;
+}
+
+.vp-doc img.zoomable:hover {
+  filter: brightness(1.04);
+}
+
+.vp-doc img.zoomable:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+.vp-doc figure img.zoomable {
+  border-radius: 14px;
+}
+
+.zoom-hint {
+  position: fixed;
+  z-index: 90;
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.82);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+body.img-viewer-open {
+  overflow: hidden;
+}
+
+.img-viewer {
+  position: fixed;
+  z-index: 300;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--vp-c-bg);
+  animation: img-viewer-in 0.16s ease;
+}
+
+@keyframes img-viewer-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.img-viewer__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 12px 8px 20px;
+  border-bottom: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg-soft);
+}
+
+.img-viewer__title {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  align-items: baseline;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.img-viewer__caption {
+  overflow: hidden;
+  color: var(--vp-c-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.img-viewer__count {
+  flex: none;
+  color: var(--vp-c-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.img-viewer__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.img-viewer__actions button,
+.img-viewer__actions a {
+  min-width: 36px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  color: var(--vp-c-text-1);
+  background: var(--vp-c-bg);
+  font: 600 13px/1 var(--vp-font-family-base);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.img-viewer__actions button:hover,
+.img-viewer__actions a:hover {
+  background: var(--vp-c-bg-soft);
+}
+
+.img-viewer__percent {
+  min-width: 64px;
+  color: var(--vp-c-text-2) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.img-viewer__percent.is-fit {
+  color: var(--vp-c-brand-1) !important;
+}
+
+/* The cell centres a picture that fits; a larger one starts at the top-left
+   corner of the scroll area, because auto margins never go negative. */
+.img-viewer__stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: none;
+  background: var(--vp-c-bg-soft);
+  cursor: grab;
+}
+
+.img-viewer__stage:active {
+  cursor: grabbing;
+}
+
+.img-viewer__cell {
+  margin: auto;
+  padding: 24px;
+}
+
+.img-viewer__cell img {
+  display: block;
+  height: auto;
+  border-radius: 10px;
+  box-shadow: var(--vp-shadow-3);
+  user-select: none;
+}
+
+.img-viewer__nav {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-top: -26px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 50%;
+  color: var(--vp-c-text-1);
+  background: var(--vp-c-bg);
+  box-shadow: var(--vp-shadow-3);
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.img-viewer:hover .img-viewer__nav {
+  opacity: 1;
+}
+
+.img-viewer__nav.is-prev {
+  left: 20px;
+}
+
+.img-viewer__nav.is-next {
+  right: 20px;
+}
+
+.img-viewer__nav:hover {
+  background: var(--vp-c-bg-soft);
+}
+
+@media (hover: none) {
+  .img-viewer__nav {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 560px) {
+  .img-viewer__bar {
+    gap: 8px;
+    padding: 6px 8px;
+  }
+
+  .img-viewer__caption {
+    display: none;
+  }
+
+  .img-viewer__actions {
+    gap: 4px;
+  }
+
+  .img-viewer__actions button,
+  .img-viewer__actions a {
+    min-width: 32px;
+    height: 32px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .img-viewer__percent {
+    min-width: 54px;
+  }
+
+  .img-viewer__cell {
+    padding: 12px;
+  }
+
+  .img-viewer__nav {
+    width: 44px;
+    height: 44px;
+    margin-top: -22px;
+    font-size: 24px;
+  }
+
+  .img-viewer__nav.is-prev {
+    left: 8px;
+  }
+
+  .img-viewer__nav.is-next {
+    right: 8px;
+  }
+}
+
+/* ----------------------------------------------------------------------- */
+/* Home page: hero image and section cards                                 */
+/* ----------------------------------------------------------------------- */
+
+/* The product render is taller than the theme's square default allows. */
+@media (min-width: 960px) {
+  .VPHomeHero .image-container {
+    width: 440px;
+  }
+
+  .VPHomeHero .image-src {
+    max-width: 440px;
+    max-height: 440px;
+  }
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0 8px;
+}
+
+@media (max-width: 860px) {
+  .card-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card-grid a {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 18px 18px 16px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 14px;
+  background: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-1);
+  text-decoration: none;
+  transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s;
+}
+
+.card-grid a:hover {
+  border-color: var(--vp-c-brand-1);
+  box-shadow: var(--vp-shadow-3);
+  transform: translateY(-2px);
+}
+
+.card-grid h3 {
+  margin: 0 0 6px !important;
+  padding: 0 !important;
+  border: none !important;
+  font-size: 17px;
+  line-height: 24px;
+}
+
+.card-grid p {
+  margin: 0 !important;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--vp-c-text-2);
+}

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="100%" role="img" aria-labelledby="audio-pipeline-t audio-pipeline-d">
+<title id="audio-pipeline-t">Audio pipeline</title>
+<desc id="audio-pipeline-d">Two microphones, delay alignment, high-pass filter, optional SpeexDSP, gain and peak control, Opus encoding, SD storage and optional live upload.</desc>
+<style>:root{--bg:#ffffff;--box:#f6f8fa;--soft:#eef3ea;--hi:#e2f0d3;--grp:#fbfcfd;--line:#9aa4ae;--text:#1f2328;--muted:#59636e;--brand:#3f7d1c;}@media (prefers-color-scheme:dark){:root{--bg:#16181d;--box:#20242b;--soft:#1a231e;--hi:#1c2b14;--grp:#191c21;--line:#626d79;--text:#e7e9ec;--muted:#a0aab5;--brand:#8fd14f;}}text{font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif}.ln,.lnb,.lnm{stroke-width:1.5;fill:none}.bg{fill:var(--bg)}.card{fill:var(--bg)}.box{fill:var(--box)}.soft{fill:var(--soft)}.hi{fill:var(--hi)}.grp{fill:var(--grp)}.t{fill:var(--text)}.t2{fill:var(--muted)}.tb{fill:var(--brand)}.ln{stroke:var(--line)}.lnb{stroke:var(--brand)}.lnm{stroke:var(--muted)}.mk{fill:var(--line)}.mkb{fill:var(--brand)}.mkm{fill:var(--muted)}</style>
+<defs><marker id="audio-pipeline-mk-e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="strokeWidth" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="mk"/></marker><marker id="audio-pipeline-mkm-e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="strokeWidth" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="mkm"/></marker></defs>
+<rect x="0" y="0" width="960" height="400" class="card" rx="14"/>
+<rect x="39.0" y="128.0" width="110.0" height="84.0" rx="10" class="hi"/>
+<text x="94.0" y="163.9" font-size="14" text-anchor="middle" font-weight="600" class="t">PDM mics</text>
+<text x="94.0" y="184.8" font-size="12.5" text-anchor="middle" class="t2">L + R, 16 kHz</text>
+<rect x="167.0" y="128.0" width="110.0" height="84.0" rx="10" class="box"/>
+<text x="222.0" y="164.9" font-size="14" text-anchor="middle" font-weight="600" class="t">Merge</text>
+<text x="222.0" y="184.2" font-size="10.5" text-anchor="middle" class="t2">Delay alignment</text>
+<path d="M151.0 170.0 L164.0 170.0" fill="none" class="ln" marker-end="url(#audio-pipeline-mk-e)" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="295.0" y="128.0" width="106.0" height="84.0" rx="10" class="box"/>
+<text x="348.0" y="163.9" font-size="14" text-anchor="middle" font-weight="600" class="t">High-pass</text>
+<text x="348.0" y="184.8" font-size="12.5" text-anchor="middle" class="t2">100 Hz</text>
+<path d="M279.0 170.0 L292.0 170.0" fill="none" class="ln" marker-end="url(#audio-pipeline-mk-e)" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="419.0" y="128.0" width="176.0" height="84.0" rx="10" class="soft" stroke-dasharray="6 4"/>
+<text x="507.0" y="155.4" font-size="14" text-anchor="middle" font-weight="600" class="t">Noise and late</text>
+<text x="507.0" y="172.4" font-size="14" text-anchor="middle" font-weight="600" class="t">reflection control</text>
+<text x="507.0" y="193.2" font-size="12.5" text-anchor="middle" class="t2">Enhanced · 2 × 10 ms</text>
+<path d="M403.0 170.0 L416.0 170.0" fill="none" class="ln" marker-end="url(#audio-pipeline-mk-e)" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="613.0" y="128.0" width="156.0" height="84.0" rx="10" class="box"/>
+<text x="691.0" y="163.9" font-size="14" text-anchor="middle" font-weight="600" class="t">Gain and peaks</text>
+<text x="691.0" y="184.8" font-size="12.5" text-anchor="middle" class="t2">Smooth gain ramp</text>
+<path d="M597.0 170.0 L610.0 170.0" fill="none" class="ln" marker-end="url(#audio-pipeline-mk-e)" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="787.0" y="128.0" width="134.0" height="84.0" rx="10" class="hi"/>
+<text x="854.0" y="163.9" font-size="14" text-anchor="middle" font-weight="600" class="t">Opus</text>
+<text x="854.0" y="184.8" font-size="12.5" text-anchor="middle" class="t2">32 kbps mono</text>
+<path d="M771.0 170.0 L784.0 170.0" fill="none" class="ln" marker-end="url(#audio-pipeline-mk-e)" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M403.0 142 C441.0 68, 573.0 68, 611.0 142" fill="none" class="lnm" stroke-dasharray="5 4" marker-end="url(#audio-pipeline-mkm-e)" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="462.4" y="64.2" width="89.2" height="16.5" rx="4" class="card"/>
+<text x="507.0" y="76.0" font-size="12.5" text-anchor="middle" class="t2">Normal mode</text>
+<rect x="544.0" y="264.0" width="196.0" height="70.0" rx="10" class="hi"/>
+<text x="642.0" y="293.2" font-size="15" text-anchor="middle" font-weight="600" class="t">SD card</text>
+<text x="642.0" y="314.2" font-size="12.5" text-anchor="middle" class="t2">Original Opus frames</text>
+<rect x="764.0" y="264.0" width="178.0" height="70.0" rx="10" class="hi"/>
+<text x="853.0" y="293.2" font-size="15" text-anchor="middle" font-weight="600" class="t">Live upload</text>
+<text x="853.0" y="314.2" font-size="12.5" text-anchor="middle" class="t2">Wi-Fi or phone relay</text>
+<path d="M854.0 215.0 L854.0 242.0 L642.0 242.0 L642.0 261.0" fill="none" class="ln" marker-end="url(#audio-pipeline-mk-e)" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M854.0 215.0 L854.0 261.0" fill="none" class="ln" marker-end="url(#audio-pipeline-mk-e)" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="20.0" y="40.0" font-size="13" text-anchor="start" font-weight="600" class="tb">One 20 ms frame carries 320 samples per microphone</text>
+<text x="20.0" y="378.0" font-size="12.5" text-anchor="start" font-style="italic" class="t2">Live upload sends 25 encoded frames every 500 ms. Stopping flushes the remaining frames.</text>
+</svg>

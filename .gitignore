@@ -1,0 +1,88 @@
+# Zephyr build
+build*/
+# Local credentials and device signing material
+.env
+.env.*
+!.env.example
+*.key
+*.p12
+*.p8
+*.pfx
+*.mobileprovision
+*.keystore
+*.jks
+*.pem
+!/boards/seeed/clip/sysbuild/root-rsa-2048_pub.pem
+# Local test runs and captured recordings
+.pytest_cache/
+*.pcap
+*.pcapng
+*.m4a
+*.pcm
+*.flac
+*.bin
+*.hex
+*.elf
+*.map
+*.dmp
+*.lst
+*.log
+*.pyc
+*.pyo
+__pycache__/
+# CMake
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+# west
+.west/
+# Misc
+*.swp
+*.swo
+*.swn
+*.bak
+*.tmp
+*.orig
+*.user
+# VSCode
+.vscode/
+# CLion
+.idea/
+cmake-build-*/
+# Python virtualenv
+.venv/
+venv/
+ENV/
+# MacOS
+.DS_Store
+# Windows
+Thumbs.db
+# Claude
+.claude/
+*.wav
+*.mp3
+*.ogg
+*.opus
+
+# Clip tools (under testing, not ready to commit)
+applications/clip/tools/clip-cli.py
+applications/clip/tests/tests/test_edge_cases.py
+
+# Binary archives (firmware packages - use git tags instead)
+*.zip
+
+# Distribution folders
+ClipTest_FW/
+output/
+
+# Reference docs (not for commit)
+ref/
+
+# Patent disclosure outputs (skill)
+outputs/
+
+# Documentation site (VitePress, docs/)
+docs/node_modules/
+docs/.vitepress/cache/
+docs/.vitepress/dist/

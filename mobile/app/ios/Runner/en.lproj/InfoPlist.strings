@@ -1,0 +1,7 @@
+/* Privacy - Usage Descriptions */
+"NSCameraUsageDescription" = "Scan codes to link ChatGPT with your Clip recordings or take a profile photo. QR codes are read on this iPhone.";
+"NSBluetoothAlwaysUsageDescription" = "Used for Clip controls, secure setup and firmware updates.";
+"NSBluetoothPeripheralUsageDescription" = "Used for Clip controls, secure setup and firmware updates.";
+"NSMicrophoneUsageDescription" = "Used for direct recording on the device and saving to local files.";
+"NSPhotoLibraryUsageDescription" = "Choose a local owner photo for your Clip or select a ChatGPT authorization QR code.";
+"NSLocalNetworkUsageDescription" = "Used when you choose to connect to a service on your local network.";
