@@ -65,6 +65,12 @@ little-endian uint32 offsets in seconds from recording start. For example
 `42 4D 52 4B 01 00 07 00 00 00` denotes a single mark at 7 s.
 The exact file content participates in its own SHA-256 check.
 
+MCP `list_recordings` exposes the count as `mark_count` and the offsets as
+`marks` in whole seconds from session start. This example gives
+`{"mark_count": 1, "marks": [7]}`. Recordings without available bookmarks
+return `{"mark_count": 0, "marks": []}`. The server reads the original
+file for historical sessions too.
+
 ### 6.4 Queue receipt
 
 Check `AT+UP?` and `AT+UP=Q,<index>`. A grant change isolates old jobs.

@@ -94,6 +94,7 @@ class Interop(unittest.TestCase):
             args["cursor"] = page["next_cursor"]
         self.assertIsNone(args["cursor"])
         self.assertEqual([r["session"] for r in items], [SID, SID])
+        self.assertEqual([(r["mark_count"], r["marks"]) for r in items], [(1, [7]), (1, [7])])
         self.assertNotEqual(items[0]["id"], items[1]["id"])
         self.assertNotEqual(items[0]["recorder_id"], items[1]["recorder_id"])
 

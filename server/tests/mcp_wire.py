@@ -282,6 +282,9 @@ class McpTests:
         for tool in tools:
             self.assertTrue(tool["annotations"]["readOnlyHint"])
             self.assertEqual(tool["securitySchemes"][0]["scopes"], ["recordings.read"])
+            if tool["name"] == "list_recordings":
+                for term in ("mark_count", "marks", "seconds"):
+                    self.assertIn(term, tool["description"])
         params = {"name": "list_recordings", "arguments": {}}
         self.assertEqual(self.rpc(a, "tools/call", params)[2]["result"]
                          ["structuredContent"]["recordings"], [])
@@ -364,6 +367,7 @@ class McpTests:
             rows = tool("list_recordings")["structuredContent"]["recordings"]
             self.assertEqual(len(rows), 1)
             self.assertEqual((rows[0]["state"], rows[0]["duration_ms"]), ("recording", batch_ms))
+            self.assertEqual((rows[0]["mark_count"], rows[0]["marks"]), (0, []))
             key = dict(recording_id=rows[0]["id"])
             info = tool("download_audio", **key, offset=0, length=49152)["structuredContent"]
             self.assertEqual(info["resume_offset"], first_end)
@@ -409,6 +413,51 @@ class McpTests:
 
     @unittest.skipUnless(os.environ.get("CLIP_DTLS_SAMPLE") and os.environ.get("CLIP_OPUS_FIXTURE"),
                          "requires the Clip DTLS fixture")
+    def test_mcp_historical_bookmarks_fit_without_splitting_a_session(self):
+        import sqlite3
+        import struct
+
+        self.enable_mcp()
+        grant = self.upload_recording()
+        self.stop(self.child)
+        # Simulate a previous installation with only a session receipt and a
+        # bookmark file. The largest valid array exceeds the control frame size.
+        older = "20261221123000"
+        key = f"recordings/{DEVICE}/{grant['scope_id']}/{older}"
+        path = self.root / "data" / key
+        path.mkdir()
+        count = 65535
+        (path / "marks.bin").write_bytes(struct.pack("<4sH", b"BMRK", count) +
+                                         struct.pack("<I", 0xffffffff) * count)
+        db = sqlite3.connect(self.root / "data/clip.sqlite")
+        try:
+            with db:
+                db.execute("INSERT INTO kv(bucket,k,v) VALUES('session-v1',?,?)",
+                           (key, json.dumps(dict(session=older, files=1, audio_bytes=1200,
+                                                 committed_at=int(time.time()), marks=True))))
+        finally:
+            db.close()
+        self.start()
+        token = self.authorize()["access_token"]
+
+        def page(**args):
+            request = {"name": "list_recordings", "arguments": args}
+            result = self.rpc(token, "tools/call", request)[2]["result"]
+            self.assertEqual(json.loads(result["content"][0]["text"]), result["structuredContent"])
+            return result["structuredContent"]
+
+        first = page()
+        current, = first["recordings"]
+        self.assertEqual((current["session"], current["marks"]), (SID, [7]))
+        self.assertEqual(first["next_cursor"], current["id"])
+        second = page(cursor=first["next_cursor"])
+        previous, = second["recordings"]
+        self.assertEqual((previous["session"], previous["mark_count"]), (older, count))
+        self.assertEqual(previous["marks"], [0xffffffff] * count)
+        self.assertIsNone(second["next_cursor"])
+
+    @unittest.skipUnless(os.environ.get("CLIP_DTLS_SAMPLE") and os.environ.get("CLIP_OPUS_FIXTURE"),
+                         "requires the Clip DTLS fixture")
     def test_mcp_dtls_recording_and_authenticated_wav(self):
         self.enable_mcp()
         grant = self.upload_recording()
@@ -417,8 +466,12 @@ class McpTests:
         def call(name, **args):
             return self.rpc(token, "tools/call", {"name": name, "arguments": args})[2]["result"]
 
-        listed = call("list_recordings")["structuredContent"]["recordings"]
+        response = call("list_recordings")
+        self.assertEqual(json.loads(response["content"][0]["text"]), response["structuredContent"])
+        listed = response["structuredContent"]["recordings"]
         self.assertEqual([item["session"] for item in listed], [SID])
+        self.assertEqual((listed[0]["mark_count"], listed[0]["marks"]), (1, [7]))
+        self.assertIs(self.call("list", device=DEVICE)[0]["marks"], True)
         self.assertNotIn(DEVICE, json.dumps(listed))
         self.assertNotIn(grant["scope_id"], json.dumps(listed))
         recording = listed[0]["id"]

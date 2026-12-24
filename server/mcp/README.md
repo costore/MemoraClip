@@ -112,10 +112,14 @@ Before switching, the script validates the chain, hostname, validity period and 
 | Tool | Purpose |
 |---|---|
 | `list_recorders` | Lists the recorder aliases, last four characters of each device ID and availability for recorders linked to this phone. |
-| `list_recordings` | Lists recordings across devices by descending session time on the recorder’s local clock. Filter with `recorder_id`. The default page size is 20 and the maximum is 50. Pass `next_cursor` as `cursor` until there is no next page. |
+| `list_recordings` | Lists recordings with `mark_count` and `marks` in seconds, newest local session first. Filter with `recorder_id`. The default page size is 20 and the maximum is 50. Pass `next_cursor` as `cursor` until it is `null`, even on short pages. |
 | `download_audio` | Takes a `recording_id` and returns duration, audio parameters, a protected WAV URL and chunk information. Retry later if it returns `preparing`. |
 
 While Clip is recording, `list_recordings` reports `recording`. An interruption or pending gap fill appears as `syncing`. An upload that starts after recording stops appears as `uploading` and changes to `waiting` after a minute without progress. Duration covers the playable part and starts at zero before the first frame. Saved entries include the upload time and the duration when known.
+
+Each recording includes [bookmarks](../PROTOCOL.md#mcp-recording-bookmarks) from its own `marks.bin`, including recordings saved before this feature shipped. For example, `{"mark_count": 3, "marks": [512, 1395, 2720]}` gives offsets of 08:32, 23:15 and 45:20 from the start of that recording. Use them as review points for speaker changes or highlights. A bookmark alone does not identify a speaker. Keep offsets in seconds and divide `duration_ms` by 1,000 when calculating the final segment boundary.
+
+If no complete bookmarks are available, the item includes `{"mark_count": 0, "marks": []}`. Refresh after upload to pick up newly published bookmarks. The array preserves duplicate and zero offsets. Each page carries at most 65,535 bookmarks and always includes the entire array for each returned recording.
 
 Both preview types return `snapshot_id` and `snapshot_bytes`.
 

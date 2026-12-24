@@ -79,6 +79,12 @@ The `kv` table uses `WITHOUT ROWID` with the composite primary key `(bucket, k)`
 
 The decoder computes `duration_ms` from the decoded sample count and stores it in the SQLite recording row. Duration survives service restarts and removal of derived WAVs. For live previews, the server uses the decoded frame count in SQLite. Listing recordings requires no filesystem scan. The app requests `audio_info` only for unknown durations. If a WAV already exists but its duration is missing, the server validates its header and fills in the duration.
 
+For MCP `list_recordings`, the server reads the selected sessions' optional
+`marks.bin` files after merging the SQLite results. It returns
+[`mark_count` and `marks`](PROTOCOL.md#mcp-recording-bookmarks) for both
+new and historical recordings without scanning the archive or changing
+the app's TLS response.
+
 ## Deployment and updates
 
 ### Deploy under your own domain

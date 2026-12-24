@@ -105,7 +105,16 @@ class Connection {
         auto res = http_->dispatch(store_);
         http_->diagnose(store_, res);
         auto head = res.wire();
-        if (head.size() > MaxResponse || !send(head))
+        if (head.size() > MaxResponse) {
+            // A full list_recordings page can contain 65,535 uint32 offsets
+            // twice (structuredContent and text). Only this HTTP connection
+            // needs a larger write queue. Keep the Clip control limit intact.
+            constexpr size_t MaxMcpResponse = 2 * 1024 * 1024;
+            if (http_->target != "/mcp" || head.size() > MaxMcpResponse)
+                return false;
+            hio_set_max_write_bufsize(io_, MaxMcpResponse + 64 * 1024);
+        }
+        if (!send(head))
             return false;
         if (!res.stream)
             return finishTls();

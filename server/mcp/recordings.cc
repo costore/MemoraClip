@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "mcp/recordings.h"
 #include "control/store.h"
+#include "storage/marks.h"
 
 #include <algorithm>
 #include <charconv>
@@ -42,7 +43,11 @@ Json recordings(Store &store, const std::string &phone, const Json &args) {
             (recorder.empty() || isHex(recorder, 24)));
     // Merge bounded pages. The tie breaker includes the recorder scope, so
     // two recorders can have the same local session time without losing a row.
-    std::map<std::string, Json, std::greater<>> page;
+    struct Entry {
+        std::string path;
+        Json item;
+    };
+    std::map<std::string, Entry, std::greater<>> page;
     for (const auto &device : store.linkedDevices(phone)) {
         const auto alias = recorderId(phone, device);
         if (!recorder.empty() && recorder != alias)
@@ -77,18 +82,29 @@ Json recordings(Store &store, const std::string &phone, const Json &args) {
                 if (rec.contains("duration_ms"))
                     item["duration_ms"] = rec.at("duration_ms");
             }
-            page.emplace(id, std::move(item));
+            page.emplace(id, Entry{base + sid, std::move(item)});
             if (page.size() > limit + 1)
                 page.erase(std::prev(page.end()));
         }
     }
-    const bool more = page.size() > limit;
-    if (more)
-        page.erase(std::prev(page.end()));
+    // Read only the merged page, including historical rows without a marks flag.
+    // Bound both copies of the MCP result without splitting a session's marks.
     auto result = Json::array();
-    for (const auto &[id, item] : page)
-        result.push_back(item);
-    return {{"recordings", result}, {"next_cursor", more ? Json(page.rbegin()->first) : Json(nullptr)}};
+    size_t remaining = MaxMarks;
+    for (auto &[id, entry] : page) {
+        if (result.size() == limit)
+            break;
+        auto marks = readMarks(store.config.root, entry.path);
+        if (marks.size() > remaining)
+            break;
+        remaining -= marks.size();
+        entry.item["mark_count"] = marks.size();
+        entry.item["marks"] = marks;
+        result.push_back(std::move(entry.item));
+    }
+    Json out{{"next_cursor", result.size() < page.size() ? result.back().at("id") : Json(nullptr)}};
+    out["recordings"] = std::move(result);
+    return out;
 }
 } // namespace
 
@@ -228,6 +244,8 @@ Json tools() {
         "live=true indicates a preview (recording, syncing, uploading or waiting). "
         "Duration zero means audio is pending. Gaps are counted in missing_frames pending final sync. "
         "One session is one recording. Session is YYYYMMDDhhmmss on the recorder clock. "
+        "Each recording includes marks (bookmark offsets in whole seconds from recording start) "
+        "and mark_count (the array length). With no available bookmarks these are [] and 0. "
         "Pass next_cursor as cursor to continue, or recorder_id from list_recorders to filter.",
         {{"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 50}}},
          {"cursor", text},

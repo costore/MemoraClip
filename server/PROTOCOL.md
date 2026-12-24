@@ -207,6 +207,36 @@ after rotation. This path retains the queue. All archive jobs are automatic.
 It does not authorize unrelated operations. Initial provisioning, a
 different scope or a new issuer needs independent approval on the Clip.
 
+## MCP recording bookmarks
+
+With the `recordings.read` scope, `tools/call` for `list_recordings` returns
+one item per visible session. Each item in `structuredContent.recordings`
+includes two additional fields. The JSON in `content[0].text` is identical.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `mark_count` | Nonnegative integer | Number of entries in `marks` |
+| `marks` | Array of unsigned integers | Whole seconds from the start of this recording, in file order |
+
+Example fields from a recording with three bookmarks
+
+```json
+{"mark_count": 3, "marks": [512, 1395, 2720]}
+```
+
+Offsets span the entire session, including all Opus segments. Zero is
+valid and multiple bookmarks can share a second. `duration_ms` remains in
+milliseconds. The server reads the published `marks.bin` in the authorized
+device, scope and session directory at query time. Older recordings need
+no migration. A missing, unreadable, empty or malformed file yields
+`{"mark_count": 0, "marks": []}`. Partial uploads (`marks.bin.part`) are
+ignored. Refresh the list after sync to see bookmarks for a preview.
+
+Arguments, recording IDs and order are unchanged. A page contains at most
+50 recordings and 65,535 total bookmarks. A recording stays on one page.
+Follow `next_cursor` even for short pages until it is `null`. The app's
+TLS `list` command keeps its existing boolean `marks` file-presence flag.
+
 ## DTLS transport and identity
 
 Use one connected IPv4 UDP socket per Wi-Fi association. The client uses NCS
@@ -318,7 +348,8 @@ and [DTLS datagram semantics](https://www.rfc-editor.org/rfc/rfc9147.html#sectio
    its length and SHA-256 against the durable manifest. Check that metadata
    contains the same ID, file count and total audio bytes with `recording:false`. Bookmarks must start with `BMRK`
    and a little-endian uint16 count followed by that many little-endian
-   uint32 offsets. Immediately before publishing, check again that this association still
+   uint32 offsets in seconds from session start. The exact file length is
+   `6 + 4 × count` bytes. Immediately before publishing, check again that this association still
    owns the grant and that the grant has not expired. Only after the SQLite
    commit does the session have a final receipt. A preview, a partial ACK
    or an individual file receipt never authorizes deleting originals.

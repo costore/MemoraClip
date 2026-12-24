@@ -655,6 +655,7 @@ class Wire(McpTests, unittest.TestCase):
 
         preview, = tool("list_recordings")["recordings"]
         self.assertEqual(preview["state"], "uploading")
+        self.assertEqual((preview["mark_count"], preview["marks"]), (0, []))
         self.assertEqual(tool("download_audio", recording_id=preview["id"], **pin, **chunk)["base64"], prefix)
         self.stop(self.child)
         self.start()
@@ -676,6 +677,7 @@ class Wire(McpTests, unittest.TestCase):
         complete, = tool("list_recordings")["recordings"]
         self.assertEqual(complete["id"], preview["id"])
         self.assertIn("uploaded_at", complete)
+        self.assertEqual((complete["mark_count"], complete["marks"]), (1, [7]))
         self.call("revoke", device=DEVICE)
         self.assertFalse(list((self.root / "data").rglob("upload.wav")))
 

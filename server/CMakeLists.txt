@@ -66,7 +66,7 @@ add_library(clip_core STATIC
   common/common.cc
   control/store.cc
   mcp/oauth.cc mcp/recordings.cc mcp/http.cc mcp/browser.cc mcp/rpc.cc
-  storage/database.cc storage/files.cc
+  storage/database.cc storage/files.cc storage/marks.cc
   firmware/firmware.cc
   ingest/archive.cc ingest/live.cc ingest/protocol.cc
   playback/audio.cc playback/decoder.cc playback/upload.cc)

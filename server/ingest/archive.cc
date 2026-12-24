@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "ingest/archive.h"
+#include "storage/marks.h"
 
 #include <algorithm>
 #include <chrono>
@@ -349,8 +350,7 @@ Ack Archive::finish(const Message &m) {
             } catch (const std::exception &) {
                 return {Conflict};
             }
-        } else if (n < 6 || !data.starts_with("BMRK") ||
-                   n != 6U + 4U * (uint8_t(data[4]) + (uint8_t(data[5]) << 8)))
+        } else if (!validMarks(data))
             return {Conflict};
     }
     if (auto a = receiver_.admission(); a != Partial)
